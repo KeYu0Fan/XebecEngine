@@ -1,0 +1,17 @@
+modules 目录结构
+============
+
+modules  //模块
+{
+    script  //脚本
+    physics  //物理后端
+    image  //图像格式
+    audio  //音频编解码
+    video  //视频编解码
+    navigation  //导航
+    xr  //XR 运行时
+    system  //系统扩展
+    {
+        net  //网络
+    }
+}

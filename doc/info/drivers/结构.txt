@@ -1,0 +1,45 @@
+drivers 目录结构
+============
+
+drivers  //驱动
+{
+    audio  //音频
+    {
+        wasapi  //Windows
+        alsa  //Linux
+        pulseaudio  //Linux
+        coreaudio  //macOS
+        opensl  //Android
+        null  //无音频
+    }
+    camera  //摄像头
+    {
+        windows
+        linux
+        android
+        macos
+    }
+    gfx  //图形
+    {
+        vulkan  //Vulkan
+        opengl  //OpenGL/GLES
+        d3d12  //D3D12
+        metal  //Metal
+        null  //无图形
+    }
+    input  //输入
+    {
+        windows
+        linux
+        android
+        macos
+    }
+    sensor  //传感器
+    {
+    
+    }
+    video  //视频
+    {
+    
+    }
+}

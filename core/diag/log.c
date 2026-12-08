@@ -2,83 +2,68 @@
 #if COM_USE(CONFIG_DIAG_DIAG)
 
 
+#include "core/format.h"
 #include "core/struct/string.h"
-#include "core/struct/buffer.h"
-#include "core/system/thread.h"
-#include "core/system/mmap.h"
-#include "core/system/time.h"
+#include "core/diag/relay.h"
 
+PORT_HIDE static bool_t INIT = 0;
+PORT_HIDE static bool_t ASYNC = 1;
+PORT_HIDE static qty_t CHANNEL = 0;
 
-PORT_HIDE static bool_t init = 0;
-PORT_HIDE static struct system_timer_t* timer = 0;
-PORT_HIDE static system_mutex_t mutex = { 0 };
-PORT_HIDE static void(*call)(void* user, char* data, qty_t size) = 0;
-PORT_HIDE static struct buffer buffer = { 0 };
-PORT_HIDE static char data[32768] = { 0 };
-PORT_HIDE static void PLATFORM_CALL log_call(void* user)
+/* 初始化日志 获取额外传递信息 */
+PORT_API bool_t diag_log_init(qty_t channel)
 {
-	char _buffer_[sizeof(data)];
-	system_mutex_lock(&mutex);
-	qty_t _size_ = buffer_read(&buffer, _buffer_, sizeof(_buffer_));
-	system_mutex_unlock(&mutex);
-	if (_size_ == 0) return;
-	call(user, _buffer_, _size_);
-}
-
-/* 初始化日志 */
-PORT_API bool_t log_init(qty_t interval_ms, qty_t busy_threshold_ms, void(*call)(void* user, char* data, qty_t size), void* user)
-{
-	COM_RETURN(call == 0, 0);
-	if (init) return 0;
-	
-	timer = system_timer_new(interval_ms, busy_threshold_ms, 0, log_call, user);
-	if (timer == 0) return 0;
-	if (system_mutex_init(&mutex) == 0) { system_timer_del(timer); timer = 0; return 0; }
-	buffer_init((void*)&buffer, 1);
-	buffer_ext(&buffer, 0, data, sizeof(data));
-	system_timer_run(timer);
-	init = 1;
+	if (INIT) return 0;
+	CHANNEL = channel;
+	INIT = 1;
 	return 1;
 }
-/* 写入信息 未有长度时计算 */
-PORT_API void log_write(char* data, qty_t len)
-{
-	COM_RETURN(data == 0, );
-	if (init == 0) return;
-	system_mutex_lock(&mutex);
-	buffer_write(&buffer, data, len ? len : str_len(data, (qty_t)-1));
-	system_mutex_unlock(&mutex);
-}
-/* 提前回调 */
-PORT_API void log_flush(void)
-{
-	if (init == 0) return;
-	void* user = 0;
-	if (timer)
-		user = timer->arg;
-	log_call(user);
-}
 /* 销毁日志 */
-PORT_API void log_del(void)
+PORT_API void diag_log_del(void)
 {
-	if (init == 0) return;
-	init = 0;
-	void* user = 0;
-	if (timer)
-		user = timer->arg;
-	if (timer) { system_timer_del(timer); timer = 0; }
-	log_call(user);
-	system_mutex_del(&mutex);
+	INIT = 0;
+}
+
+/* 设置日志是否异步输出 */
+PORT_API bool_t diag_log_set_async(qty_t dir)
+{
+	ASYNC = dir ? 1 : 0;
+	return 1;
+}
+
+/* 输出日志 格式化 默认异步入队 */
+PORT_API void diag_log_printf(qty_t priority, const char* fmt, object_t* value, qty_t count)
+{
+	COM_RETURN(INIT == 0 || fmt == 0, );
+	if (value && count)
+	{
+		char src[COM_MEM_STACK];
+		qty_t len = format_printf(src, COM_MEM_STACK, fmt, value, count);
+		if (len == (qty_t)-1) return;
+		if (len >= COM_MEM_STACK) len = COM_MEM_STACK - 1;
+		if (ASYNC)
+			diag_relay_aout(CHANNEL, priority, src, len);
+		else
+			diag_relay_out(CHANNEL, priority, src, len);
+	}
+	else
+	{
+		qty_t len = str_len(fmt, (qty_t)-1);
+		if (ASYNC)
+			diag_relay_aout(CHANNEL, priority, fmt, len);
+		else
+			diag_relay_out(CHANNEL, priority, fmt, len);
+	}
 }
 
 
 #else
 
 
-PORT_API bool_t log_init(qty_t interval_ms, qty_t busy_threshold_ms, void(*call)(void* user, char* data, qty_t size), void* user) { ; }
-PORT_API void log_write(char* data, qty_t len) { ; }
-PORT_API void log_flush(void) { ; }
-PORT_API void log_del(void) { ; }
+PORT_API bool_t diag_log_init(qty_t channel) { ; }
+PORT_API void diag_log_del(void) { ; }
+PORT_API bool_t diag_log_set_async(qty_t dir) { ; }
+PORT_API void diag_log_printf(qty_t priority, const char* fmt, object_t* value, qty_t count) { ; }
 
 
 #endif

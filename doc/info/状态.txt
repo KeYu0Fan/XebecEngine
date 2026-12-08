@@ -1,0 +1,54 @@
+Xebec 项目状态
+===============
+更新: 2026-12-07
+
+结论
+----
+core 主体完成; as/ini 完成(不含转义), as/json 为空壳; error 已独立;
+diag relay 完成, log/debug 基础完成; mory 骨架, resmgr 空壳.
+测试覆盖 math/format/as/struct/system/relay/log/debug; Windows/Linux 全 PASS.
+
+层级状态
+--------
+core        可用基线: math/struct/system/format/error/ini;
+            diag relay/log/debug; mory 骨架, resmgr 空壳.
+            详见 core/README.txt、core/状态.txt、core/结构.txt.
+platform    未开始: OS/窗口/事件/DisplayServer/上下文装配.
+drivers     未开始: Vulkan/D3D12、WASAPI/ALSA、输入设备.
+servers     未开始: display/render/audio/physics 抽象、RID、帧调度.
+scene       未开始: 节点树、transform、资源、序列化、2d/3d/gui.
+editor      未开始: 视口、层级、属性、资源浏览.
+modules     未开始: 脚本、物理后端、图像格式等旁挂模块.
+thirdparty  暂无; JSON 若接 cJSON/yyjson 放这里.
+misc        未开始.
+doc         文档自身: 顶层 README + info/design/test.
+
+测试状态
+--------
+Windows: math/format/as/struct/system/relay/log/debug(含 crash 子进程) 全 PASS, 无警告
+Linux:   Ubuntu 7.0 x86_64 / gcc 15.2: math/format/as/struct/system/relay/log/debug 全 PASS
+as/ini:  doc/test/unit/as/test.c, 已接入 run.ps1/run.sh
+error:   通过 as 测试链接
+realm:   未测试
+
+未整合
+------
+1. json 未开始, 方案未定(自研 / cJSON / yyjson)
+2. realm 有实现但未接入测试
+3. mory 是 malloc 注入壳, resmgr 空壳
+
+已知风险
+--------
+1. ini 没有转义; save 已拒绝 value 含 \r\n, key 含 =/\r\n,
+   section 名含 ]/\r\n, 但需在文档中写明.
+2. ini_safe 的边界测试仍少(空行、缺 ']'、CRLF), 目前只覆盖保存往返.
+3. JSON 若接第三方库, 需要决定内存所有权(arena 还是库自管 + json_free).
+4. realm 未测试, 不能算完成.
+
+下一步
+------
+1. 决定 JSON: 先做只读包装(cJSON/yyjson)还是暂缓;
+2. 补 ini_safe 边界测试;
+3. 再考虑 realm / mory / resmgr;
+4. 定义 diag 与各层接口;
+5. relay 双 buffer 零拷贝暂缓, 等 sink 线程化/profile 后再评估.

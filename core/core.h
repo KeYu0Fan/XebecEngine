@@ -16,6 +16,7 @@
 #include "core/struct/struct.h"
 #include "core/diag/diag.h"
 #include "core/mory/mory.h"
+#include "core/mory/as.h"
 
 
 #endif

@@ -1,0 +1,102 @@
+异步双 buffer 零拷贝方案
+========================
+记录: 2026-12-07
+状态: 备选, 未实现
+
+背景
+----
+当前 relay 异步路径有两次拷贝:
+  1. aout: 记录头 + data 写入 struct buffer ring;
+  2. flush: buffer_read 从 ring 读到 stage, 再调用 sink.
+第二次拷贝在 64B 时很小, 1KB 以上开始有成本. 双 buffer 可以让 sink
+直接读 buffer, 去掉 stage 这次拷贝.
+
+基本结构
+--------
+两块 flat buffer A/B, 每块:
+  char* data;
+  qty_t len;    /* writer 写到的位置 */
+  qty_t read;   /* consumer 读到的位置 */
+
+共享:
+  struct relay_buf* write;   /* writer 当前写 */
+  struct relay_buf* read;    /* consumer 当前读 */
+  bool swap_req;             /* consumer 请求交换 */
+
+writer:
+  if (swap_req)
+  {
+      lock;
+      swap(write, read);
+      write->len = 0;
+      write->read = 0;
+      unlock;
+      swap_req = 0;
+  }
+  if (write->len + need > cap) { 丢弃整条; return; }
+  写 header/data; write->len += need;
+
+consumer:
+  if (read->read == read->len)
+  {
+      swap_req = 1;   /* 请求 writer 在记录边界交换 */
+      return;
+  }
+  sink(read->data + read->read + sizeof(header), size);
+  read->read += need;
+
+关键约束
+--------
+1. 只让 writer 执行交换.
+   consumer 自己拿锁交换时, writer 可能正在写半条记录; 交换后
+   consumer 读的正是 writer 还在写的 buffer. 所以 consumer 只发
+   swap_req, writer 在每条记录开始前检查并交换, 保证交换发生在
+   记录边界.
+
+2. 只能有一个 consumer.
+   system_timer 的 flush 和用户显式 flush 如果都去交换会打架.
+   显式 flush 只应发请求/唤醒 consumer, 由统一 consumer 交换.
+
+3. 两块 buffer 只能吸收一个周期的落后.
+   consumer 慢时, writer 写满后只能丢整条或阻塞. 要平滑需要三
+   buffer 或允许丢弃; 日志场景通常丢新记录可接受.
+
+4. 记录不能跨 buffer 结尾.
+   双 buffer 建议用两块 flat buffer, 交换时 reset; struct buffer
+   的 ring 回绕会把一条记录拆开, 零拷贝就不成立.
+
+5. sink 不能保存指针.
+   数据只在回调期间有效; sink 要异步发送必须自己拷贝或引用计数,
+   否则 buffer 会被复用.
+
+6. 内存序.
+   交换用 mutex 没问题; swap_req 和 consumer 观察新 buffer 需要
+   原子/屏障, 不能只靠普通 bool. 可用 C11 atomics / Interlocked,
+   或用 generation 计数确认交换完成.
+
+7. consumer 观察新 buffer.
+   consumer 设置 swap_req 后应等待/确认 writer 完成交换, 再读
+   read buffer; 不能在 writer 还没交换时继续读旧 read.
+
+性能预期
+--------
+- 省掉 flush 里 ring -> stage 的一次 memcpy;
+- 64B 收益很小(几 ns), 1KB 以上可能几十 ns;
+- sink 的 IO/网络拷贝通常才是大头, 是否值得要以 profile 为准;
+- 双 buffer 对慢 sink 更友好: sink 在 consumer 读自己 buffer 时,
+  writer 可继续写另一块, 不会像当前 flush 持锁调 sink 那样直接
+  顶住 aout; 但 writer 写满后仍会反压.
+
+为什么现在不做
+--------------
+- 当前 relay + format 性能余量已经足够, 目标是游戏日志/小服务器,
+  不是大型日志集群;
+- 双 buffer 引入交换协议、内存序、单 consumer、丢弃策略等复杂度;
+- stage 拷贝在 64B 下很小, 当前瓶颈是 sink, 不是这次拷贝;
+- 等 sink 线程化/10GbE 场景落地, profile 确认 stage 拷贝显眼后再做.
+
+备注
+----
+当前实现: aout 写 struct buffer ring; flush 用 buffer_read 读进
+stage; add/sub 锁 sink 表; aout/flush 锁 ring. 双 buffer 会替换
+ring + stage, 但 sink 表/过滤/记录头格式可以保留.

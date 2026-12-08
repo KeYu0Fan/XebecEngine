@@ -1,0 +1,15 @@
+out,payload=32,sinks=1,n=1000000,ns/op=3.17,checksum=129000000
+out,payload=32,sinks=4,n=1000000,ns/op=7.33,checksum=516000000
+out,payload=32,sinks=8,n=500000,ns/op=13.02,checksum=516000000
+out,payload=16,sinks=4,n=500000,ns/op=7.28,checksum=226000000
+out,payload=64,sinks=4,n=500000,ns/op=7.26,checksum=322000000
+out,payload=256,sinks=4,n=100000,ns/op=7.47,checksum=141200000
+out,payload=1024,sinks=4,n=50000,ns/op=7.28,checksum=224200000
+out_filtered,payload=32,sinks=4,n=1000000,ns/op=3.63,checksum=0
+fout,payload=32,sinks=4,n=1000000,ns/op=6.79,checksum=516000000
+aout,payload=16,sinks=4,n=200000,ns/op=36.47,checksum=90400000
+aout,payload=64,sinks=4,n=100000,ns/op=42.97,checksum=64400000
+aout,payload=256,sinks=4,n=50000,ns/op=64.95,checksum=70600000
+aout,payload=1024,sinks=4,n=20000,ns/op=147.14,checksum=89680000
+aout_flush,payload=64,sinks=4,n=100000,ns/op=74.12,checksum=64400000
+aout_batch_flush,payload=64,sinks=4,n=100000,ns/op=74.74,checksum=64400000

@@ -1,0 +1,18 @@
+core 内部依赖
+=========
+
+core 内部
+--------
+platform/typedef/comdef/config   无外部依赖
+mem                             无
+format                          mem
+error                           无(仅 typedef)
+math                            无
+struct                          mem
+system                          core(platform/system 自有 STATIC/string)
+as/ini                          struct(arena/string), error
+as/json                         未实现
+diag/relay                      mory, struct/buffer, system(thread/time)
+diag/log                        diag/relay, format, struct/string
+diag/debug                      diag/relay, format, mory, system(thread/process), struct/string
+mory                            system(thread/mmap/time), mem

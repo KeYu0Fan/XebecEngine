@@ -11,8 +11,8 @@
 #define CONFIG_AS_INI           1/* ini */
 #define CONFIG_AS_JSON          1/* json */
 
-/* log */
-
+/* diag */
+#define CONFIG_DIAG_DIAG        1/* 诊断 */
 
 /* math */
 
@@ -32,7 +32,7 @@
 #define CONFIG_STRUCT_VAR        1/* 泛型变量 */
 #define CONFIG_STRUCT_LIFE       1/* 生命周期 */
 #define CONFIG_STRUCT_ARENA      1/* 内存管理arena */
-#define CONFIG_STRUCT_REALM      1/* 内存管理realm */
+#define CONFIG_STRUCT_REALM      0/* 内存管理realm */
 
 /* system */
 #define CONFIG_SYSTEM_THREAD     1/* 线程 */

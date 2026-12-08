@@ -1,0 +1,10 @@
+int,n=1000000,xebec=23.14,printf=32.63,ratio=0.71
+i64,n=1000000,xebec=54.09,printf=57.10,ratio=0.95
+u64_hex,n=1000000,xebec=36.41,printf=58.35,ratio=0.62
+f32,n=200000,xebec=603.08,printf=179.50,ratio=3.36
+f32_fixed,n=500000,xebec=210.31,printf=197.68,ratio=1.06
+f64,n=200000,xebec=315.23,printf=180.59,ratio=1.75
+string,n=1000000,xebec=14.48,printf=31.60,ratio=0.46
+mixed,n=200000,xebec=641.21,printf=240.53,ratio=2.67
+mixed_fixed,n=500000,xebec=246.30,printf=253.31,ratio=0.97
+checksum=103363000

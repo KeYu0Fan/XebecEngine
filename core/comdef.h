@@ -17,6 +17,8 @@
 #define COM_HASH_SEED (0xcbf29ce484222325ULL)
 /* 哈希混淆值 */
 #define COM_HASH_MUL  (0x100000001b3ULL)
+/* 栈缓冲区大小 */
+#define COM_MEM_STACK 4096
 
 /* 标准行为 */
 #define COM_STD 1
@@ -27,7 +29,7 @@
 /* 调式状态 */
 #define COM_DEBUG 1
 /* 无别名提示|restrict */
-#define COM_RESTRICT 0
+#define COM_RESTRICT 1
 /* 启用对齐支持 */
 #define COM_ALIGN 1
 

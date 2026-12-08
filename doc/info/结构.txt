@@ -1,0 +1,34 @@
+Xebec 目录结构
+==============
+
+顶层
+----
+core
+doc
+drivers
+editor
+misc
+modules
+platform
+scene
+servers
+thirdparty
+
+各层结构
+--------
+core/结构.txt        核心层目录与文件
+drivers/结构.txt     驱动层
+editor/结构.txt      编辑器层
+misc/结构.txt        杂项
+modules/结构.txt     可选模块
+platform/结构.txt    平台层
+scene/结构.txt       场景层
+servers/结构.txt     服务层
+thirdparty/结构.txt  第三方源码
+
+doc 是文档自身, 不是运行时层; 结构见 ../README.txt.
+
+按层阅读
+--------
+每层的能力/状态见同目录 README.txt;
+跨层依赖见 依赖.txt; 分层规则见 架构.txt.

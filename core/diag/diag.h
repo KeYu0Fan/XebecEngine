@@ -7,6 +7,9 @@
 EXTERN_C_BEGIN
 
 
+#include "core/diag/relay.h"
+#include "core/diag/log.h"
+#include "core/diag/debug.h"
 
 
 EXTERN_C_END

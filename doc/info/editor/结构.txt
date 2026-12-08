@@ -1,0 +1,21 @@
+editor 目录结构
+===========
+
+editor  //编辑器
+{
+    app  //入口/主控
+    asset_browser  //资源浏览器
+    docks  //停靠面板
+    viewport  //视口
+    inspector  //属性检查器
+    scene  //场景层级
+    project  //项目管理
+    export  //导出
+    import  //导入管线
+    script  //脚本编辑
+    debugger  //调试面板
+    plugins  //插件
+    settings  //设置
+    theme  //主题
+    tools  //工具
+}

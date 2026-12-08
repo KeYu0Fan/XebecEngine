@@ -1,4 +1,5 @@
 #ifndef INPUT_INPUT_H
+/* 输入输出 */
 #define INPUT_INPUT_H
 #include "core/platform.h"
 #include "core/eximport.h"

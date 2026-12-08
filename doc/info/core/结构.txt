@@ -1,0 +1,125 @@
+core 目录结构
+=========
+
+core  //核心
+{
+    algo  //算法
+    {
+        algo.h  //聚合头
+        sort.c/h  //排序
+    }
+    as  //解析
+    {
+        as.h  //聚合头
+        ini.c/h  //ini
+        json.c/h //josn
+    }
+    diag  //诊断
+    {
+        debug.c/h  //调试
+        log.c/h  //日志
+        diag.h  //聚合头
+        relay.c/h  //转播
+    }
+    math  //数学
+    {
+        geometry  //几何
+        {
+            aabb.c/h  //轴对齐包围盒
+            sphere.c/h  //球
+            plane.c/h  //平面 法线
+            ray.c/h  //射线
+            segment.c/h  //线段
+            triangle.c/h  //三角形
+            capsule.c/h  //胶囊体
+            obb.c/h  //有向包围盒
+            transform.c/h  //变换
+            frustum.c/h  //视锥体
+            intersect.c/h  //相交测试
+            geometry.h  //聚合头
+        }
+        matrix  //矩阵
+        {
+            mat2.c/h
+            mat3.c/h
+            mat4.c/h
+            matrix.h  //聚合头
+        }
+        quat  //四元数
+        {
+            quat.c/h  //四元数
+            quat_convert.h  //四元数与矩阵/欧拉角/TRS 互转
+        }
+        STATIC  //内部隐藏
+        utils  //工具
+        {
+            color.c/h  //颜色
+            curve.c/h  //曲线插值
+            fixed.c/h  //定点数
+            half.c/h  //半精度浮点数
+            noise.c/h  //噪声
+            random.c/h  //随机数
+            utils.h  //聚合头
+        }
+        vector  //矢量
+        {
+            vec2.c/h
+            vec3.c/h
+            vec4.c/h
+            vector.h  //聚合头
+            vec_convert.c/h
+        }
+        constants.h  //常量
+        math.h  //聚合头
+        scalar.h  //标量
+    }
+    mory  //分配器
+    {
+        mory.c/h  //内存分配器
+    }
+    resmgr  //资源管理器
+    {
+    
+    }
+    struct  //数据结构
+    {
+        arena.c/h  //内存结构 添加了段回收机制
+        array.c/h  //数组
+        buffer.c/h  //缓冲区 添加了是否覆盖机制
+        hash.c/h  //哈希表 侵入式的链地址法
+        life.c/h  //生命计数 
+        list.c/h  //链表 添加了是否为环机制
+        realm.c/h  //内存结构 通过节点和引用实现空洞的快速复用
+        string.c/h  //asllc字符串
+        struct.h  //聚合头
+        var.c/h  //泛类型变量 通过契约创建类型
+    }
+    system  //系统
+    {
+        STATIC  //内部隐藏
+        cmd.c/h  //命令
+        console.c/h  //控制台 只有重置设置获取机制 聚合头不存在此
+        dynlib.c/h  //链接动态库
+        env.c/h  //环境变量
+        file.c/h  //文件
+        info.c/h  //系统信息
+        mmap.c/h  //内存
+        net.c/h  //网络
+        pipe.c/h  //管道
+        priv.c/h  //权限
+        process.c/h  //进程
+        system.h  //聚合头
+        thread.c/h  //线程
+        time.c/h  //时间
+    }
+    comdef.h  //通用宏定义
+    config.h  //核心启用宏
+    core.h  //核心聚合头
+    error.c/h  //错误码转字符串
+    errorcode.h  //错误码枚举
+    eximport.h  //导出导入 cpp适配 内联 宏
+    format.c/h  //格式转换
+    mem.c/h  //内存操作
+    platform.h  //平台宏
+    typedef.h  //基础类型定义
+}

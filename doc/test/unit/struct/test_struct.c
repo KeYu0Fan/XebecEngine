@@ -157,7 +157,7 @@ static void test_list(void)
 	CHECK(list_count(&list) == 1);
 	list_rev(&list);
 	CHECK(list_count(&list) == 1);
-	CHECK(list_parent(&list, list_end(&list, 0)) == &it[1]);
+	CHECK(list_parent(&list, list_end(&list, 1)) == &it[1]);
 	list_clear(&list);
 	CHECK(list_empty(&list));
 }

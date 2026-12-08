@@ -73,7 +73,7 @@ PORT_API void ini_clear(struct ini* ini)
 /* 检查text是否为合法的ini结构 */
 PORT_API err_t ini_safe(const char* text, qty_t len)
 {
-	COM_RETURN(text == 0 || len == 0, ERROR_PARAMTER);
+	COM_RETURN(text == 0 || len == 0, ERROR_PARAMETER);
 	const char* string = text;
 	const char* end = text + len;
 	while (text)

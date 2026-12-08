@@ -12,20 +12,20 @@ PORT_API const char* error_to_string(err_t error)
 	{
 	case ERROR_UNKNOWN:
 	default:
-		return "Error: Unknown error.\n";
+		return "Error: Unknown error.";
 	case ERROR_NULL:
-		return "Error: No error.\n";
-	case ERROR_PARAMTER:
-		return "Error: Exist illegal paramter.\n";
+		return "Error: No error.";
+	case ERROR_PARAMETER:
+		return "Error: Exist illegal parameter.";
 	case ERROR_SYNTAX:
-		return "Error: Syntax as error.\n";
+		return "Error: Syntax as error.";
 
 	case ERROR_UNFULFILL:
-		return "Error: Function no fulfill.\n";
+		return "Error: Function no fulfill.";
 	case ERROR_MEMORY_LACK:
-		return "Error: No malloc memory.\n";
+		return "Error: No malloc memory.";
 	case ERROR_MEMORY_OVER:
-		return "Error: Exist memory over.\n";
+		return "Error: Exist memory over.";
 	}
 }
 

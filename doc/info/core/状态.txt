@@ -1,0 +1,22 @@
+core 模块状态
+=============
+core/math       完成: 向量/矩阵/四元数/几何/工具
+core/struct     完成: array/buffer/hash/list/string/var/life/arena
+                realm 实现过但基础分配不可用, 暂停
+core/system     完成: 线程/文件/时间/mmap/进程/网络/控制台等
+core/format     完成: dtos/utos/ftos/mtos + stod/stou/stof/stom + format_printf
+core/error      完成: errorcode.h 枚举 + error.c/h 转字符串
+                已通过 as 测试链接
+core/as/ini     完成: 加载/保存/检查/查找/插入/删除/修改
+                根 section 为 ""; 不复制整段文本, 逐条复制 key/value;
+                ini_init 失败只释放自身; 无转义
+core/as/json    空壳: json.c 6 行, json.h 17 行
+core/diag/log   完成: init/del/set_async/printf 同步与异步; 依赖 relay+format
+core/diag/debug 基础完成: init/del/msg/dump/printf; 固定环覆盖最旧;
+                crash 强制输出 reason+面包屑后 system_process_kill_self
+core/diag/relay 完成: 同步/异步/过滤/batch/system_timer; 依赖 mory_init
+                双 buffer 零拷贝方案已记录(../../design/core/未实现/异步双buffer.txt), 暂不实现
+core/diag/diag.h 聚合头
+core/mory       可编译: malloc 注入壳; 统计未接
+core/mem        完成: mem.c 427 行
+core/resmgr     空壳: cache/registry 未实现

@@ -1,0 +1,239 @@
+Xebec 设计备忘
+===============
+更新: 2026-12-04
+用途: 收集当前理解、已做/未做、有效设想和细节；不是规范文档，以代码和最终设计为准.
+说明: 历史设计备忘. 当前状态/进度以 状态.txt 为准;
+      已定案约定以 ../design/参考/设计约定.txt 为准.
+
+1. 总体状态
+----------
+core 主体: math/struct/system/format/error/ini 已完成.
+diag: relay.h 已定, relay.c 为空; log 有实现, debug 为空.
+as: ini 完成(无转义); json 为空壳, 暂停.
+mory: 骨架; resmgr: 空壳.
+realm: 暂停, 当前实现不可用.
+
+测试:
+  Windows/Linux: math/format/as/struct/system 全 PASS.
+  arena benchmark: 已做, 结果在 doc/test/bench/arena/result.txt.
+  math benchmark: 已做, 结果在 doc/test/bench/math/result.txt.
+  struct benchmark: 已做, 结果在 doc/test/bench/struct/result.txt.
+  realm: 未测试, 且基础分配有重叠 bug.
+
+2. 已完成/已验证
+---------------
+format:
+  dtos/utos/ftos/mtos; 反向 stod/stou/stof/stom; format_printf;
+  浮点最短往返; 无转义.
+
+ini:
+  load/save/safe/find/insert/remove/set/get; 根 section 为 "".
+  不复制整段 text, 逐条复制 key/value; 失败路径有 arena_clear/自身释放约定.
+  无转义; 已接入 doc/test/unit/as/test.c.
+  load 不复制整段, 依赖调用方可写文本; 头文件已声明.
+
+error:
+  errorcode.h 枚举 + error.c/h 字符串; 已通过 as 测试链接.
+
+list:
+  头尾方向参数统一 qty_t dir: 0 头侧, 1 尾侧.
+  push/pop/insert/end/adj/for 已改; struct 测试通过.
+
+arena benchmark:
+  4KB seg / 16B obj: overhead 1.16%, ~4.59 ns/alloc.
+  64KB / 16B: 0.07%, ~4.40 ns/alloc.
+  256KB / 16B: 0.02%, ~4.36 ns/alloc.
+  4KB / 3000B: 27.61% 段尾浪费.
+  单独 free: reused=0, 说明 arena 不能复用单个空洞.
+
+3. 待做/未做完
+-------------
+relay.c 实现; log 包装; debug 模块.
+format 转义(暂缓); 反向解析已完成(stod/stou/stof/stom + format_printf).
+json(暂停, 方案未定).
+realm(暂停; 可改固定 pool 或嵌套 arena).
+mory/resmgr(设计未定案).
+ini_safe 边界测试; relay/log/debug 测试.
+各层接口(drivers/platform/servers/scene/editor)未开始.
+
+4. diag 设计
+------------
+4.1 relay
+---------
+定位: 只做 channel/priority 过滤 + sink 分发; 机制归 relay, 策略归使用者.
+API:
+  init(sink, channel, buffer, time_ms)
+  clean (清理前最后输出)
+  channel(channel, dir) 全局频道开关
+  priority(priority) 全局优先级
+  batch(batch) 异步一次输出条数, 1..256, 默认32, 0 无效
+  add/sub/get sink; set_channel/set_priority 私人过滤
+  out 同步; aout 异步; fout 强制, 无视过滤, 推所有 sink
+  flush 使异步队列立即输出一次
+
+priority:
+  数值越小优先级越高; 过滤条件 priority <= threshold.
+  0 只绕过优先级过滤, 频道/私人过滤仍生效; 它不是 fout.
+  私人 priority 默认 (qty_t)-1; 有效阈值 min(global, dst).
+
+sink:
+  回调 typedef diag_relay_fn(user, data, len); user 存 sink 状态.
+  get 可作检查/取 fallback 句柄; 调用方保证生命周期、并发、只用于 fallback.
+  无重入保护; sink 不应再调 relay; 嵌套输出可 get fallback 后直调.
+  relay 不保证“一定有 sink 接受”; 需要保证时由使用者配置/fallback.
+
+异步:
+  必须存 channel/priority/len, 不能只存 data; 否则 flush 无法按 sink 过滤.
+  单 record ring, size 在最前, 便于整条 skip; 锁保护; 满时丢整条, 不写半条.
+  buffer 参数是 ring 字节数.
+  flush 按调用时刻快照, 只处理快照之前的记录, 再返回; 不无限追新.
+  batch 控制一次取多少条; 锁内取批, 锁外调 sink.
+  单条上限/满时丢新还是丢旧/time_ms 触发仍需实现时写死.
+
+待补:
+  crash 专用 sink; 统计(丢弃/队列深度/sink 错误); 每频道 priority;
+  sink close/flush 生命周期; 编译期最低 priority; 线程契约; relay.c 实现.
+
+4.2 log
+-------
+定位: 单例固定门面, 不是通用日志框架.
+API:
+  err_t diag_log_init(qty_t channel)
+  void diag_log_del(void)
+  bool_t diag_log_set_async(qty_t dir)
+  void diag_log_printf(qty_t priority, const char* fmt, object_t* value, qty_t count)
+
+语义:
+  channel 初始化时绑定; 模式全局(ASYNC); printf 负责格式化.
+  默认异步入队; 想同步/复杂组合直接用 relay, 不走 log.
+  没有 out/aout/write/flush 的独立入口; fatal/崩溃走 debug.
+  log 不自己过滤; 过滤在 relay.
+  fmt 必须 NUL 结尾; value 是 object_t 数组, count 为元素数.
+  object_t 按格式符取成员: d->s32, u/x->u32, lld->s64, llu/llx->u64,
+  f->f32, lf->f64, c->s8, s->string; %% 不消耗; 多余忽略.
+  异步时先格式化到栈缓冲, 再 relay_aout; 不能把 fmt/value 延迟使用.
+
+4.3 debug
+---------
+范围: core 只做“失败上下文”; 性能/内存统计归 editor/profiler.
+断言: 已有 COM_ASSERT/COM_STATIC_ASSERT, 不重复造.
+
+API:
+  bool_t diag_debug_init(qty_t channel, qty_t entry, qty_t len)
+  void diag_debug_del(void)
+  void diag_debug_msg(qty_t seq, qty_t thread, const char* msg)
+  void diag_debug_dump(void)
+  void diag_debug_crash(const char* reason)
+  void diag_debug_printf(const char* fmt, object_t* value, qty_t count)
+
+语义:
+  msg: 记录危险/关键操作到固定环, 覆盖最旧; 不立即输出、不分配.
+  dump: 手动查看环, 主动输出.
+  printf: 普通 debug 输出, 同步 relay_out(channel, 0, ...).
+    value 约定同 log: object_t 数组, 按格式符取成员.
+    priority 0 不被优先级过滤, 但 channel 仍可关闭它; 因为 printf 不会死.
+  crash: 快崩了; 用 fout 输出 reason + 自己的强制 msg dump, 再
+    system_process_kill_self; kill 失败直接返回, 不 abort.
+  crash 不调用公开 dump, 自己实现强制 dump.
+  reason/msg 都用 fout, 无视 channel/priority.
+
+面包屑:
+  一次申请固定内存; 每条固定长度; 超长截断; 记录路径不 malloc.
+  seq/thread 由调用方传; dump 按 seq 排列.
+  面包屑记录“崩溃前在做什么”(状态/资源/阶段), 不是日志文本.
+  崩溃路径只读 ring, 不依赖 relay 异步队列/锁.
+
+信号/SEH:
+  协作式先做; 意外崩溃以后再接 signal/SEH, 共用 dump; 必须 async-signal-safe.
+
+format:
+  面包屑要单行, 可能需要 escape/unescape; 数值反解析等 console 再加.
+
+5. 内存: arena/realm/mory
+------------------------
+arena:
+  bump + 段; 整段/整池回收; 不能单对象 free.
+  优势: 小对象、批量生命周期、无单独 free; 段越大元数据占比越低.
+  劣势: 对象接近段大小段尾浪费; 随机 free 空洞不可复用.
+  嵌套 arena 设想:
+    父 arena 切块给子 arena; 子 arena reset 做组级半精准回收;
+    arena_child/reset/del; 适合 frame/scene/resource group.
+realm:
+  目标曾是 O(1)/接近 O(1) 空洞复用; 但可变 size + 合并 + 低开销互相冲突.
+  当前实现有严重 bug: 连续两次 realm_new 返回同一地址, 原 free node 未缩小.
+  结论: 暂停; 不接入 mory; 可改固定 size pool, 或嵌套 arena, 或 malloc.
+mory:
+  定位 facade; 小对象/大对象后端未定; 外部拿大块做 arena/自定义格式.
+  realm 若要当 mory 默认, 必须先 O(1) new + 大对象 fallback + 线程安全 + 统计.
+
+6. as: ini/json
+---------------
+ini:
+  现状见上; 无转义; safe 边界需补; 测试已接入.
+json:
+  暂停; 标准 JSON; 只读 + save 优先; 不做修改.
+  候选: cJSON(简单) / yyjson(严格、错误位置、整数/浮点区分).
+  封装隐藏第三方类型; 不修改解析树.
+  arena 所有权未定: 库自管 + json_free, 或复制进 arena; 不要为 JSON 硬套 arena.
+  写回 pretty 可选; 标准语法, 无注释/尾逗号.
+
+7. resmgr
+---------
+方向: 类似 relay, 使用者挂载 allocator/resmgr; relay/resmgr 内部持有.
+  diag_relay_alloc { alloc(user,size,tag), free(user,ptr), user } 依赖倒置.
+  resmgr 全局表 + 锁; 不做 TLS(避免线程退出悬空/清池误伤).
+  destroy_all 终止性: 标记 destroying, 摘表, 解锁, 释放, dead.
+  资源销毁顺序/回调不可在锁内; 线程先退出或保证无并发使用.
+  具体资源是否走 mory 未定.
+
+8. 测试/基准
+------------
+Windows/Linux unit:
+  powershell -File doc/test/run.ps1
+  sh doc/test/run.sh
+arena bench:
+  doc/test/bench/arena/arena_bench.c + result.txt.
+  结果只代表当前机器; ns 绝对值仅参考, 看趋势.
+realm:
+  未测试; 现有基础用例会失败(重复指针), 不能算完成.
+
+9. 已知风险/坑
+--------------
+ini:
+  无转义; ini_safe 空行/缺 ]/CRLF 边界少测; load 依赖可写文本.
+relay:
+  异步只存 data 会丢 channel/priority; 必须 record header.
+  半条记录不可接受; 满时整条丢.
+  无重入保护; sink 里再调 relay 会递归/死锁; get fallback 直调可绕.
+  0 只绕过优先级, 不绕过频道; fout 才是全绕过.
+debug:
+  面包屑不能等崩溃再记; 不能走异步; 记录路径不能分配.
+  崩溃 dump 不能依赖锁/relay 队列; 协作式与 signal 路径约束不同.
+realm:
+  当前实现不可用; 变量 size + 空洞 + O(1) 难; 不要继续硬堆结构.
+format:
+  value<->string 双向已做; 转义未做.
+git:
+  当前有未提交的 list/arena/realm/diag/doc 改动; 以 git status 为准.
+
+10. 有效设想/原则
+-----------------
+- relay 是机制, 保证由使用者组合; relay 不承诺一定有 sink 接受.
+- log = relay 薄封装; debug 只有输出路径薄, 面包屑/崩溃/断言策略不归 relay.
+- 需要嵌套输出: get fallback 后直调, 不要重入 relay.
+- arena 用“不精确回收”换 O(1); 嵌套 arena 做组级半精准; 不要为精确单对象 free 硬做通用 realm.
+- 固定大小对象用 pool/slab; 可变长长期对象用 malloc/mory; 大块低频再考虑专用分配器.
+- 低层不隐藏分配; 需要内存时由调用方/resmgr 注入; 失败不要 arena_clear 误伤同池.
+- debug 捕获“失败前上下文”; 性能/内存统计属于 profiler/editor.
+- release 要能编译期裁掉 debug/log 低级别, 不能为诊断付运行期成本.
+
+11. 下一步优先级
+----------------
+1. relay.c: 过滤、同步/异步、fout、get、batch、record ring、flush.
+2. log.c: init/set_async/printf, format_t/格式化, 异步先格式化再入队.
+3. debug.c: init/msg/dump/crash/printf, 固定环, crash 内部强制 dump.
+4. 测试: relay sink 捕获/过滤/batch/flush; log 格式化; debug msg/dump/crash.
+5. realm 决策: 暂停/固定 pool/嵌套 arena; 不再直接接 mory.
+6. mory/resmgr 分配接口定案.
+7. json 等 diag 稳定后再做(只读 + save).
+8. 补 ini_safe 边界测试; 各层接口.

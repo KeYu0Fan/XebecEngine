@@ -14,7 +14,7 @@ enum error
 	/* 没有发现错误 */
 	ERROR_NULL = 0,
 	/* 违法参数传入 */
-	ERROR_PARAMTER = 1,
+	ERROR_PARAMETER = 1,
 	/* 语法错误 */
 	ERROR_SYNTAX = 2,
 	/* 功能暂无实现 */

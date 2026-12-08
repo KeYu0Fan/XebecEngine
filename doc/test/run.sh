@@ -55,4 +55,32 @@ set -- "$ROOT"/core/system/*.c
     -pthread -ldl -lm -lcap
 "$OUT/test_system"
 
+# diag/relay
+set -- "$ROOT"/core/system/*.c
+"$CC" $CFLAGS -o "$OUT/test_relay" \
+    "$ROOT/doc/test/unit/diag/test_relay.c" \
+    "$ROOT/core/diag/relay.c" \
+    "$ROOT/core/mory/mory.c" \
+    "$ROOT/core/mem.c" \
+    "$ROOT/core/struct/buffer.c" \
+    "$@" \
+    -pthread -ldl -lm -lcap
+"$OUT/test_relay"
+
+# diag/log/debug
+set -- "$ROOT"/core/system/*.c
+"$CC" $CFLAGS -o "$OUT/test_log_debug" \
+    "$ROOT/doc/test/unit/diag/test_log_debug.c" \
+    "$ROOT/core/diag/relay.c" \
+    "$ROOT/core/diag/log.c" \
+    "$ROOT/core/diag/debug.c" \
+    "$ROOT/core/format.c" \
+    "$ROOT/core/struct/string.c" \
+    "$ROOT/core/struct/buffer.c" \
+    "$ROOT/core/mory/mory.c" \
+    "$ROOT/core/mem.c" \
+    "$@" \
+    -pthread -ldl -lm -lcap
+"$OUT/test_log_debug"
+
 echo "all unit tests passed (linux)"

@@ -32,6 +32,22 @@ typedef u64_t qty_t;
 typedef void* handle;
 /* 泛型指针 */
 typedef void* ptr_t;
+/* */
+typedef union
+{
+	s8_t s8;
+	u8_t u8;
+	s16_t s16;
+	u16_t u16;
+	s32_t s32;
+	u32_t u32;
+	s64_t s64;
+	u64_t u64;
+	f32_t f32;
+	f64_t f64;
+	char* string;
+	void* ptr;
+}object_t;
 
 
 #endif

@@ -1,0 +1,14 @@
+vec3_add                 n=2000000   ns/op=0.68     sink=1091898880.000
+vec3_dot                 n=2000000   ns/op=0.68     sink=43922690048.000
+vec3_cross               n=2000000   ns/op=1.12     sink=-10980672512.000
+vec3_normalize           n=2000000   ns/op=2.46     sink=3010536.250
+mat4_mul                 n=1000000   ns/op=17.73    sink=3656014.750
+mat4_transform_point     n=1000000   ns/op=1.75     sink=219643584.000
+mat4_inverse             n=200000    ns/op=19.70    sink=755883.250
+quat_mul                 n=2000000   ns/op=2.52     sink=1888049.750
+quat_slerp               n=1000000   ns/op=36.77    sink=371093.750
+quat_mul_vec3            n=2000000   ns/op=2.88     sink=-5194313.500
+aabb_overlaps            n=2000000   ns/op=2.74     sink=640625.000
+intersect_ray_aabb       n=2000000   ns/op=6.32     sink=1578125.000
+intersect_ray_sphere     n=2000000   ns/op=5.97     sink=1578125.000
+g_sink=1578125.000

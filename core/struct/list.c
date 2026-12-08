@@ -38,7 +38,7 @@ PORT_API bool_t list_loop(struct list* list, qty_t loop)
 	}
 	else
 	{
-		struct list_node* tmp = list_end(list, 0);
+		struct list_node* tmp = list_end(list, 1);
 		node->prev = tmp;
 		tmp->next = node;
 	}
@@ -46,11 +46,10 @@ PORT_API bool_t list_loop(struct list* list, qty_t loop)
 	return 1;
 }
 
-/* 压入一个链表节点 默认头插 back尾插 成功返回true 否则false */
-PORT_API bool_t list_push(struct list* list, struct list_node* node, bool_t back)
+/* 压入一个链表节点 dir=0头插 1尾插 成功返回true 否则false */
+PORT_API bool_t list_push(struct list* list, struct list_node* node, qty_t dir)
 {
 	COM_RETURN(list == 0 || node == 0, 0);
-	bool_t dir = back ? 1 : 0;
 	struct list_node* tmp = 0;
 	if (list->head)
 	{
@@ -66,7 +65,7 @@ PORT_API bool_t list_push(struct list* list, struct list_node* node, bool_t back
 		}
 		else
 		{
-			tmp = list_end(list, 0);
+			tmp = list_end(list, 1);
 			node->prev = tmp;
 			node->next = tmp->next;
 			if (tmp->next)
@@ -93,11 +92,10 @@ PORT_API bool_t list_push(struct list* list, struct list_node* node, bool_t back
 	list->count++;
 	return 1;
 }
-/* 弹出一个链表节点 默认头出 back尾出 成功返回true 否则false */
-PORT_API struct list_node* list_pop(struct list* list, bool_t back)
+/* 弹出一个链表节点 dir=0头出 1尾出 成功返回true 否则false */
+PORT_API struct list_node* list_pop(struct list* list, qty_t dir)
 {
 	COM_RETURN(list == 0 || list->head == 0, 0);
-	bool_t dir = back ? 1 : 0;
 	struct list_node* tmp = 0;
 	if (list->head->next && list->head != list->head->next)
 	{
@@ -111,7 +109,7 @@ PORT_API struct list_node* list_pop(struct list* list, bool_t back)
 		}
 		else
 		{
-			tmp = list_end(list, 0);
+			tmp = list_end(list, 1);
 			tmp->prev->next = tmp->next;
 			if (tmp->next)
 				tmp->next->prev = tmp->prev;
@@ -131,11 +129,10 @@ PORT_API struct list_node* list_pop(struct list* list, bool_t back)
 		return tmp;
 	}
 }
-/* 将一个节点插入pos前后 默认back 否则front 成功返回true 否则false */
-PORT_API bool_t list_insert(struct list* list, struct list_node* pos, struct list_node* node, bool_t front)
+/* 将一个节点插入pos dir=0头侧/前 1尾侧/后 成功返回true 否则false */
+PORT_API bool_t list_insert(struct list* list, struct list_node* pos, struct list_node* node, qty_t dir)
 {
 	COM_RETURN(list == 0 || list->head == 0 || pos == 0 || node == 0, 0);
-	bool_t dir = front ? 0 : 1;
 	struct list_node* tmp = 0;
 	if (dir == 0)
 	{
@@ -199,11 +196,10 @@ PORT_API bool_t list_remove(struct list* list, struct list_node* node)
 	}
 }
 
-/* 获取节点 默认back 否则front */
-PORT_API struct list_node* list_end(struct list* list, bool_t front)
+/* 获取节点 dir=0头 1尾 */
+PORT_API struct list_node* list_end(struct list* list, qty_t dir)
 {
 	COM_RETURN(list == 0 || list->head == 0, 0);
-	bool_t dir = front ? 0 : 1;
 	struct list_node* ret = list->head;
 	if(dir == 1)
 	{
@@ -216,14 +212,13 @@ PORT_API struct list_node* list_end(struct list* list, bool_t front)
 	return ret;
 }
 /*
-* 获取相邻节点节点 默认back 否则front 遍历遇到head停止
+* 获取相邻节点节点 dir=0向头(prev) 1向尾(next) 遍历遇到head停止
 * node为零时默认从head开始 步进回head时停止
 * 无环逆序有隐式回绕行为
 */
-PORT_API struct list_node* list_adj(struct list* list, struct list_node* node, bool_t front)
+PORT_API struct list_node* list_adj(struct list* list, struct list_node* node, qty_t dir)
 {
 	COM_RETURN(list == 0 || list->head == 0, 0);
-	bool_t dir = front ? 0 : 1;
 	struct list_node* ret = 0;
 	if (node == 0) return list->head;
 	if (dir == 0)
@@ -232,20 +227,19 @@ PORT_API struct list_node* list_adj(struct list* list, struct list_node* node, b
 		ret = node->next;
 	/* 用于支持head开头无环逆序 */
 	if (ret == 0)
-		ret = list_end(list, !front);
+		ret = list_end(list, dir ? 0 : 1);
 	if (ret != list->head)
 		return ret;
 	return 0;
 }
 /*
-* 获取相邻节点节点 默认back 否则front 轮转循环
+* 获取相邻节点节点 dir=0向头(prev) 1向尾(next) 轮转循环
 * 当为非环时遇到尽头返回另一端 当为尾部时需要遍历
 * node为零时默认从head开始
 */
-PORT_API struct list_node* list_for(struct list* list, struct list_node* node, bool_t front)
+PORT_API struct list_node* list_for(struct list* list, struct list_node* node, qty_t dir)
 {
 	COM_RETURN(list == 0 || list->head == 0, 0);
-	bool_t dir = front ? 0 : 1;
 	struct list_node* ret = 0;
 	if (node == 0) return list->head;
 	if (dir == 0)
@@ -253,7 +247,7 @@ PORT_API struct list_node* list_for(struct list* list, struct list_node* node, b
 		if (node->prev)
 			ret = node->prev;
 		else
-			ret = list_end(list, 0);
+			ret = list_end(list, 1);
 	}
 	else
 	{
@@ -315,8 +309,8 @@ PORT_API bool_t list_concat(struct list* list, struct list* other)
 		other->count = 0;
 		return 1;
 	}
-	struct list_node* lptr = list_end(list, 0);
-	struct list_node* optr = list_end(other, 0);
+	struct list_node* lptr = list_end(list, 1);
+	struct list_node* optr = list_end(other, 1);
 	lptr->next = other->head;
 	other->head->prev = lptr;
 	if(list->loop)
@@ -356,13 +350,13 @@ PORT_API void list_rev(struct list* list)
 PORT_API struct list* list_init(void* ptr, qty_t off, qty_t loop){ ; }
 PORT_API void list_clear(struct list* list){ ; }
 PORT_API bool_t list_loop(struct list* list, qty_t loop){ ; }
-PORT_API bool_t list_push(struct list* list, struct list_node* node, bool_t back){ ; }
-PORT_API struct list_node* list_pop(struct list* list, bool_t back){ ; }
-PORT_API bool_t list_insert(struct list* list, struct list_node* pos, struct list_node* node, bool_t front){ ; }
+PORT_API bool_t list_push(struct list* list, struct list_node* node, qty_t dir){ ; }
+PORT_API struct list_node* list_pop(struct list* list, qty_t dir){ ; }
+PORT_API bool_t list_insert(struct list* list, struct list_node* pos, struct list_node* node, qty_t dir){ ; }
 PORT_API bool_t list_remove(struct list* list, struct list_node* node){ ; }
-PORT_API struct list_node* list_end(struct list* list, bool_t front){ ; }
-PORT_API struct list_node* list_adj(struct list* list, struct list_node* node, bool_t front){ ; }
-PORT_API struct list_node* list_for(struct list* list, struct list_node* node, bool_t front){ ; }
+PORT_API struct list_node* list_end(struct list* list, qty_t dir){ ; }
+PORT_API struct list_node* list_adj(struct list* list, struct list_node* node, qty_t dir){ ; }
+PORT_API struct list_node* list_for(struct list* list, struct list_node* node, qty_t dir){ ; }
 PORT_API qty_t list_count(struct list* list){ ; }
 PORT_API bool_t list_empty(struct list* list){ ; }
 PORT_API void* list_parent(struct list* list, struct list_node* node){ ; }

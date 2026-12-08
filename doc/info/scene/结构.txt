@@ -1,0 +1,15 @@
+scene 目录结构
+==========
+
+scene  //场景
+{
+    main  //节点/场景树/视口
+    2d  //2D 节点
+    3d  //3D 节点
+    gui  //GUI 控件
+    resources  //资源类型
+    animation  //动画
+    audio  //音频节点
+    theme  //主题
+    debugger  //场景调试
+}

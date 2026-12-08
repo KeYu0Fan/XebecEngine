@@ -153,7 +153,7 @@ modules/<name>/register.c 导出 module_<name>_register()；
 
 推进顺序
 --------
-M0  core 收尾（as/resmgr/diag）+ 构建脚本 + core 测试
+M0  core 可用基线（math/struct/system/format/error/ini/diag）— 已完成
 M1  drivers/gfx 离屏（Vulkan instance/device/命令/管线）
 M2  platform/win32 窗口与事件；drivers 交换链接入
 M3  servers/display + servers/render（RID、draw list、三角形）
@@ -164,6 +164,8 @@ M7  modules（脚本、物理、图像格式）
 
 相关文档
 --------
-结构.txt  目录与文件清单
-架构.txt  本文件：分层、依赖、构建与初始化约束
-godot.txt 参考架构资料
+结构.txt            顶层目录与各层结构索引
+架构.txt            本文件：分层、依赖、构建与初始化约束
+README.txt          info 目录说明与各层文档入口
+<layer>/README.txt  各层能力/边界/状态
+../design/参考/godot结构.txt  Godot 结构参考

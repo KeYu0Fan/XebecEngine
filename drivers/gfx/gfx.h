@@ -1,4 +1,5 @@
 #ifndef GFX_GFX_H
+/* 图形 */
 #define GFX_GFX_H
 #include "core/platform.h"
 #include "core/eximport.h"

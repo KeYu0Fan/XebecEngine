@@ -1,4 +1,4 @@
-# Build and run unit tests (math / format / as / struct / system)
+# Build and run unit tests (math / format / as / struct / system / diag)
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File doc\test\run.ps1
 $ErrorActionPreference = 'Stop'
 
@@ -49,6 +49,32 @@ $sysSources = @("$root\doc\test\unit\system\test_system.c")
 foreach ($f in Get-ChildItem "$root\core\system" -Filter *.c) { $sysSources += $f.FullName }
 $sysArgs = $commonArgs + @('/Fe:test_system.exe') + $sysSources + @('/link', 'advapi32.lib', 'user32.lib')
 
+# diag/relay: needs system + mory + mem
+$diagSources = @(
+    "$root\doc\test\unit\diag\test_relay.c",
+    "$root\core\diag\relay.c",
+    "$root\core\mory\mory.c",
+    "$root\core\mem.c",
+    "$root\core\struct\buffer.c"
+)
+foreach ($f in Get-ChildItem "$root\core\system" -Filter *.c) { $diagSources += $f.FullName }
+$diagArgs = $commonArgs + @('/Fe:test_relay.exe') + $diagSources + @('/link', 'advapi32.lib', 'user32.lib')
+
+# diag/log/debug: relay + format + string + mory
+$logDebugSources = @(
+    "$root\doc\test\unit\diag\test_log_debug.c",
+    "$root\core\diag\relay.c",
+    "$root\core\diag\log.c",
+    "$root\core\diag\debug.c",
+    "$root\core\format.c",
+    "$root\core\struct\string.c",
+    "$root\core\struct\buffer.c",
+    "$root\core\mory\mory.c",
+    "$root\core\mem.c"
+)
+foreach ($f in Get-ChildItem "$root\core\system" -Filter *.c) { $logDebugSources += $f.FullName }
+$logDebugArgs = $commonArgs + @('/Fe:test_log_debug.exe') + $logDebugSources + @('/link', 'advapi32.lib', 'user32.lib')
+
 function Build([string]$exe, [string[]]$clArgs) {
     $quoted = ($clArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
     Push-Location $out
@@ -65,4 +91,6 @@ Build 'test_format.exe' $formatArgs
 Build 'test_as.exe' $asArgs
 Build 'test_struct.exe' $structArgs
 Build 'test_system.exe' $sysArgs
+Build 'test_relay.exe' $diagArgs
+Build 'test_log_debug.exe' $logDebugArgs
 Write-Host 'all unit tests passed'

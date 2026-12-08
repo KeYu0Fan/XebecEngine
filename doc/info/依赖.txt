@@ -1,0 +1,31 @@
+依赖关系
+========
+
+core 内部
+--------
+见 core/依赖.txt.
+
+跨层原则
+--------
+只能向下依赖; 具体分层规则见 架构.txt.
+platform/drivers/servers/scene/editor/modules 尚未开始, 依赖待定.
+
+测试
+----
+math      仅 math 头文件
+format    core/format.c + core/mem.c
+struct    core/struct/*(除 realm) + core/mem.c + core/algo/sort.c
+system    core/system/*.c
+as/ini    core/as/ini.c + core/error.c + core/struct/{arena,string}.c + core/mem.c
+diag      core/diag/{relay,log,debug}.c + core/format.c + core/struct/{string,buffer}.c
+          + core/mory/mory.c + core/mem.c + core/system/*.c
+
+平台
+----
+Windows: MSVC, 链接 advapi32/user32/ws2_32(部分源文件带 pragma)
+Linux:   gcc, 需要 build-essential 与 libcap-dev,
+         链接 -pthread -ldl -lm -lcap
+
+第三方
+------
+暂无. 若 JSON 采用 cJSON/yyjson, 放 thirdparty/ 下, 只在 core/as/json.c 内引用.

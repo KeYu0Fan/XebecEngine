@@ -1,0 +1,15 @@
+platform 目录结构
+=============
+
+platform  //平台
+{
+    platform.h  //通用接口(窗口/事件/能力)
+    types.h  //擦除类型/POD
+    windows  //Win32
+    linux  //Linux
+    android  //Android
+    macos  //macOS
+    ios  //iOS
+    web  //Web
+    headless  //无头/服务器
+}
