@@ -1,0 +1,12 @@
+realm benchmark, median of 5 runs
+name,median_ns_per_pair,min_ns_per_pair,max_ns_per_pair,median_Mpair_per_sec
+malloc_1t_nolock,27.93,27.88,27.97,35.80
+malloc_4t_lock,88.32,87.58,89.55,11.32
+malloc_4t_nolock,7.67,7.55,8.02,130.38
+realm_1t_lock,24.11,24.09,24.15,41.48
+realm_1t_nolock,12.83,12.81,13.03,77.94
+realm_4t_lock,52.91,52.46,56.15,18.90
+realm_4t_lock_vary,56.87,56.66,57.34,17.58
+realm_tls_4t_glock,52.54,51.62,53.81,19.03
+realm_tls_4t_lock,6.29,6.16,6.40,158.98
+realm_tls_4t_nolock,3.43,3.29,3.46,291.55

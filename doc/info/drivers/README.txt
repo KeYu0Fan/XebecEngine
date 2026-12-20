@@ -11,3 +11,4 @@ drivers 驱动层
 当前状态
 --------
 未开始. 目录结构见 结构.txt.
+gfx 概念分层与未定项见 ../../design/drivers/gfx概念.txt.

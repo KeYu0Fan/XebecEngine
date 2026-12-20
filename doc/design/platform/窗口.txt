@@ -1,0 +1,91 @@
+平台窗口/事件（当前理解，未最终定案）
+====================================
+
+状态
+----
+2026-12-20 根据 vulkan-tutorial 阅读和 platform.h 起草整理.
+platform 尚未实现; input 后置.
+
+边界
+----
+platform 负责:
+  platform_init / shutdown
+  window create / destroy
+  window show / hide
+  window resize
+  native handle
+  event pump
+  close / resize / focus / dpi 事件
+  monitor / display（可后置）
+  input（后置，不在当前阶段）
+
+platform 不负责:
+  gfx device / surface / swapchain / command / fence
+  GPU 资源
+  thread / file / time / process（core/system 已有）
+  input 语义/按键映射（drivers/input 后置）
+
+窗口模型
+--------
+一个应用可以有多个原生窗口.
+window 是平台对象, 不是 gfx image.
+
+  platform window
+    native handle (HWND / X11 Window / NSWindow ...)
+    client size / position / DPI / visibility
+    event queue
+    close / focus / lifecycle
+
+screen/drawable 关系:
+  platform window
+    -> gfx surface
+        -> gfx swapchain
+            -> images/image views
+
+  screen 可以是 window + surface + swapchain 的高层组合对象.
+  是否叫 screen 未定; 注意 screen 也常指显示器/物理屏幕.
+  platform 不创建 surface/swapchain; 只提供 native handle.
+
+show / native
+-------------
+  create  -> 创建窗口对象/原生窗口
+  show    -> 控制可见性, 不创建/销毁窗口
+  native  -> 返回平台原生句柄, 供 gfx 创建 surface/swapchain
+  destroy -> 销毁窗口
+
+  create 可以先隐藏; gfx 初始化后再 show, 避免白屏.
+  native 返回的句柄在 destroy 前有效.
+  gfx 必须先释放 surface/swapchain 等依赖, 再 destroy 窗口.
+
+事件
+----
+事件循环必须处理:
+  close / quit
+  resize
+  focus/activate
+  dpi/monitor change（可后置）
+  input（后置）
+
+input 先不实现, 但事件模型要能扩展:
+  platform 产生原生事件
+  drivers/input 以后负责键盘/鼠标/手柄语义
+  平台不要绑定 action mapping
+
+线程/生命周期约束
+----------------
+当前默认:
+  单 UI 线程
+  窗口和消息队列绑定 UI 线程
+  单窗口先实现, API 支持多窗口
+  event poll 非阻塞
+  close 是请求, 由上层决定 destroy
+  native handle 生命周期由 platform 管理
+
+待定
+----
+1. 多窗口实现时机和每窗口 swapchain 管理.
+2. DPI/per-monitor 策略.
+3. 输入事件的结构和归属.
+4. 是否提供阻塞式 event wait, 还是只 poll.
+5. 原生句柄类型枚举和跨后端句柄种类.
+6. 窗口事件队列是否全局或 per-window.

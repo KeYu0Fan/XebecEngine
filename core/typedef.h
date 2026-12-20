@@ -29,7 +29,7 @@ typedef s64_t sqty_t;
 /* 数量/大小/下标 */
 typedef u64_t qty_t;
 /* 不透明句柄 */
-typedef void* handle;
+typedef void* handle_t;
 /* 泛型指针 */
 typedef void* ptr_t;
 /* */

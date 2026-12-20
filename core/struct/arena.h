@@ -54,7 +54,7 @@ struct arena
 	qty_t shift;
 	/* 使用中与未使用的中间段 */
 	struct arena_bump* bump;
-	/* 信息*/
+	/* 信息 */
 	struct arena_stat  stat;
 };
 

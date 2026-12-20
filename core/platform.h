@@ -2,16 +2,17 @@
 #define CORE_PLATFORM_H
 
 
+    #define PLATFORM_POSIX 0
+    #define PLATFORM_WINDOWS 0
 /* 系统平台 */
 #if defined(__unix__) || defined(__unix) || defined(__linux__) || defined(__APPLE__)
-    #define PLATFORM_POSIX  1
-    #define PLATFORM_WINDOWS 0
-#elif defined(_WIN32)
-    #define PLATFORM_POSIX 0
+    #undef PLATFORM_POSIX
+    #define PLATFORM_POSIX 1
+#elif defined(_WIN32) || defined(_WIN64)
+    #undef PLATFORM_WINDOWS
     #define PLATFORM_WINDOWS 1
 #else
-    #define PLATFORM_POSIX 0
-    #define PLATFORM_WINDOWS 0
+
 #endif
 
 /* 编译器类型 */

@@ -44,6 +44,10 @@ $structSources += "$root\core\mem.c"
 $structSources += "$root\core\algo\sort.c"
 $structArgs = $commonArgs + @('/Fe:test_struct.exe') + $structSources + @('/link', 'advapi32.lib', 'user32.lib')
 
+# realm
+$realmSources = @("$root\doc\test\unit\struct\test_realm.c", "$root\core\struct\realm.c")
+$realmArgs = $commonArgs + @('/Fe:test_realm.exe') + $realmSources + @('/link', 'advapi32.lib', 'user32.lib')
+
 # system: all sources
 $sysSources = @("$root\doc\test\unit\system\test_system.c")
 foreach ($f in Get-ChildItem "$root\core\system" -Filter *.c) { $sysSources += $f.FullName }
@@ -90,6 +94,7 @@ function Build([string]$exe, [string[]]$clArgs) {
 Build 'test_format.exe' $formatArgs
 Build 'test_as.exe' $asArgs
 Build 'test_struct.exe' $structArgs
+Build 'test_realm.exe' $realmArgs
 Build 'test_system.exe' $sysArgs
 Build 'test_relay.exe' $diagArgs
 Build 'test_log_debug.exe' $logDebugArgs

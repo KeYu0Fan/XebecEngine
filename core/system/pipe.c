@@ -276,16 +276,16 @@ PORT_API system_pipe_t system_fifo_client(const char* path)
 #else
 
 
-PORT_API bool_t system_pipe_open(handle* fpW, handle* fpR) { ; }
-PORT_API bool_t system_pipe_close(handle fp) { ; }
-PORT_API bool_t system_pipe_read(handle fp, void* buf, qty_t count, qty_t* buf_size) { ; }
-PORT_API bool_t system_pipe_write(handle fp, void* buf, qty_t count, qty_t* buf_size) { ; }
-PORT_API bool_t system_pipe_set_nonblock(handle fp, qty_t enable) { ; }
-PORT_API bool_t system_pipe_wait(handle fp, qty_t mode, qty_t ms) { ; }
+PORT_API bool_t system_pipe_open(system_pipe_t* fpW, system_pipe_t* fpR) { ; }
+PORT_API bool_t system_pipe_close(system_pipe_t fp) { ; }
+PORT_API bool_t system_pipe_read(system_pipe_t fp, void* buf, qty_t count, qty_t* buf_size) { ; }
+PORT_API bool_t system_pipe_write(system_pipe_t fp, void* buf, qty_t count, qty_t* buf_size) { ; }
+PORT_API bool_t system_pipe_set_nonblock(system_pipe_t fp, qty_t enable) { ; }
+PORT_API bool_t system_pipe_wait(system_pipe_t fp, qty_t mode, qty_t ms) { ; }
 PORT_API bool_t system_fifo_new(const char* path) { ; }
 PORT_API bool_t system_fifo_del(const char* path) { ; }
-PORT_API handle system_fifo_server(const char* path) { ; }
-PORT_API handle system_fifo_client(const char* path) { ; }
+PORT_API system_pipe_t system_fifo_server(const char* path) { ; }
+PORT_API system_pipe_t system_fifo_client(const char* path) { ; }
 
 
 #endif

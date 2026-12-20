@@ -16,6 +16,14 @@ core/
   未实现/异步双buffer.txt
   不推荐/realm.txt
 
+platform/
+  platform 平台窗口/事件设计:
+  窗口.txt
+
+drivers/
+  驱动/图形概念设计:
+  gfx概念.txt
+
 规则
 ----
 1. 设计文档只放设计, 不放进度/测试结果; 进度放 ../info, 测试放 ../test.

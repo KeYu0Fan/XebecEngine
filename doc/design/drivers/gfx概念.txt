@@ -1,0 +1,180 @@
+gfx 概念分层（当前理解，未最终定案）
+====================================
+
+状态
+----
+2026-12-20 根据 Godot/UE 接口对比、Vulkan 教程阅读整理.
+这是设计资料, 不是最终 API. 未定项集中在文末.
+
+原则
+----
+不以“是否由别的对象组合而成”作为唯一标准判断原语.
+当前把“在当前 gfx 层不可缺少的语义”称为核心语义对象.
+硬件原语、API 抽象、组合封装、后端实现、高层便利是不同维度.
+
+对象层次
+--------
+核心对象（语义上不可省略）:
+  device
+  queue
+  command
+  buffer
+  texture
+  sampler
+  shader
+  pipeline
+  fence
+  surface
+  swapchain
+
+资源访问/绑定（由资源与解释组成）:
+  view
+  binding / uniform set
+
+组合对象:
+  screen = platform window + surface + swapchain
+  pipeline = shader + fixed state + layout + target formats
+  render pass / framebuffer = attachment/view 组织（可后置）
+  render scope = attachments + command
+
+操作（不是资源对象）:
+  draw
+  dispatch / compute
+  copy
+  clear
+  present
+  submit
+  wait
+
+横切属性/语义（不是顶层对象）:
+  format
+  usage
+  vertex
+  index
+  Primitive（图元拓扑）
+  timestamp / query
+
+后端/内部（默认不公开）:
+  command pool / command allocator
+  render pass / framebuffer
+  descriptor set layout / descriptor pool
+  memory heap / suballocation
+  backend native objects
+
+可选能力:
+  raytracing
+  timestamp / occlusion query
+
+对象关系
+--------
+命令依赖链:
+
+  shader -> pipeline -> command -> queue
+
+含义:
+  shader 是 GPU 程序
+  pipeline 使用 shader + 固定状态 + layout
+  command 绑定 pipeline 并记录 draw/dispatch/copy/barrier
+  queue 提交 command
+  present 是呈现操作, acquire 是取 image 操作
+
+资源引用:
+  vertex/index buffer 由 command 直接绑定
+  uniform/storage buffer、texture、sampler、view 由 descriptor set 引用
+  render target image view 由 framebuffer/render scope 附件引用
+  pipeline 不持有具体 buffer/texture/view
+  shader 只声明槽位接口, 不持有具体资源
+  command 记录命令, 不拥有资源
+
+  即:
+    shader 定义接口
+    pipeline 定义执行配置和格式
+    binding/framebuffer/command 引用具体资源
+    device 拥有资源
+
+view/buffer:
+  buffer 是线性数据资源; vertex/index/uniform/storage/staging 是 usage/角色
+  texture 是图像资源
+  view 是对资源的非拥有访问描述
+    format / mip / layer / slice / aspect / usage
+  view 不复制数据, 不拥有内存
+  surface 不是 image, 不保存像素
+
+surface/swapchain/presentation:
+  platform window   OS 窗口
+  surface           窗口接入呈现系统的接口
+  swapchain         可呈现 image 集合
+  image             像素数据
+  image view        image 的访问视图
+  screen            高层组合对象, 可选
+
+  少 window  -> 无法显示
+  少 surface -> 无法把呈现结果接到窗口
+  少 swapchain -> 没有可呈现 image
+  surface 本身不包含已绘制的图形
+
+image acquire/present:
+  acquire -> 从 swapchain 取一张可写 image
+  record  -> command 引用该 image 的 view/framebuffer
+  submit  -> queue 提交 command buffer
+  present -> 把 image 交回 swapchain/呈现系统显示
+  present 不是“现在图片”, 而是“提交显示/上屏”
+  present 仍是应用发起的 API 调用; GPU 执行与显示由驱动/呈现系统完成
+  acquire/present 的 semaphore 与 frame fence 属于同步设计
+
+command pool
+------------
+command pool 是 command buffer 的分配器, 不是 GPU 数据 buffer.
+
+  command pool -> 分配 command
+  command      -> 记录 draw/dispatch/copy/barrier
+  queue        -> 提交 command
+
+当前考虑:
+  pool 归属 command 子系统, 不归 draw/compute.
+  当前倾向: 低层 gfx 暴露 pool, 高层 renderer 隐藏 pool; 未最终定案.
+  若暴露:
+    VkCommandPool / D3D12 command allocator / OpenGL software command list 由后端映射
+    size/flags 只作为 hint 或 capability, 不作为所有后端必须满足的硬语义
+    原生 pool 不支持时允许软件 fallback; 分配失败必须失败
+  draw/compute 是操作/命令类型, 不因为 pool 归 command 子系统而成为对象.
+
+同步
+----
+  fence      CPU 等待 GPU 完成
+  barrier    同队列内资源状态/访问依赖
+  semaphore  队列/提交之间 signal/wait
+
+三者都是同步原语, 作用域不同.
+公共概念可考虑统一为一个 gpu_sync/依赖节点, 内部降低为 barrier/semaphore/fence.
+是否合并、是否暴露 barrier/semaphore: 未定.
+
+原语判断记录
+------------
+当前使用“不可缺少的语义”作为判断, 不是“必须由硬件直接实现”.
+按此:
+  pipeline 是核心语义对象: 没有它, 现代 GPU 执行状态无法表达/校验/缓存
+  command pool 是分配器: 去掉后仍可用其他分配方式, 主要是性能/组织
+  shader 是程序核心对象
+  texture/sampler 是核心资源/状态, 不应只因为不是“硬件对象”就放进临时
+  draw/compute 是操作, 不是资源对象
+
+未定项（等 Vulkan/GUI 学习后决定）
+----------------------------------
+1. command pool 是否公开暴露; 若暴露, size/flags 的公共语义.
+2. barrier/semaphore 是否合并为 gpu_sync, 是否暴露.
+3. binding 与 uniform set 的最终关系.
+4. render pass / framebuffer 是否隐藏, 是否暴露 render target/attachment 组合.
+5. view 是否公开暴露, 还是由 texture/buffer 内部创建.
+6. texture/sampler 是否与 buffer 同层公开.
+7. command pool 与 per-frame/per-thread allocator 的边界.
+8. 平台窗口/事件/input 的输入部分后置; 事件模型待定.
+9. OpenGL fallback 对 deferred command 语义的模拟策略.
+10. 多窗口/多 queue/多线程录制的公开程度.
+
+与参考实现的关系
+----------------
+Godot RenderingDevice 公共层隐藏 command pool, 用 draw_list/compute_list;
+内部 Frame 有 command pool 和 setup/draw command buffer.
+UE RHI 公共层用 FRHICommandList/IRHICommandContext, command allocator/pool 内部管理.
+两者都可以作为“pool 隐藏”的参考; 不是必须照抄.

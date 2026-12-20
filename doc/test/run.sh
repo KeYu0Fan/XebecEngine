@@ -47,6 +47,11 @@ run_test test_struct \
     "$ROOT/core/mem.c" \
     "$ROOT/core/algo/sort.c"
 
+# realm
+run_test test_realm \
+    "$ROOT/doc/test/unit/struct/test_realm.c" \
+    "$ROOT/core/struct/realm.c"
+
 # system
 set -- "$ROOT"/core/system/*.c
 "$CC" $CFLAGS -o "$OUT/test_system" \

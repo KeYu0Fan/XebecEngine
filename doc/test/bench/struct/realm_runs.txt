@@ -1,0 +1,55 @@
+run 1
+realm_1t_nolock,threads=1,locked=0,mode=realm_shared,vary=0,total=4000000,ns_per_pair=13.03,Mpair_per_sec=76.76,fail=0,final=PASS
+realm_1t_lock,threads=1,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=24.11,Mpair_per_sec=41.49,fail=0,final=PASS
+realm_4t_lock,threads=4,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=56.15,Mpair_per_sec=17.81,fail=0,final=PASS
+realm_4t_lock_vary,threads=4,locked=1,mode=realm_shared,vary=1,total=4000000,ns_per_pair=56.77,Mpair_per_sec=17.61,fail=0,final=PASS
+realm_tls_4t_nolock,threads=4,locked=0,mode=realm_tls,vary=0,total=4000000,ns_per_pair=3.45,Mpair_per_sec=289.86,fail=0,final=PASS
+realm_tls_4t_lock,threads=4,locked=2,mode=realm_tls,vary=0,total=4000000,ns_per_pair=6.31,Mpair_per_sec=158.53,fail=0,final=PASS
+realm_tls_4t_glock,threads=4,locked=1,mode=realm_tls,vary=0,total=4000000,ns_per_pair=52.14,Mpair_per_sec=19.18,fail=0,final=PASS
+malloc_1t_nolock,threads=1,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=27.93,Mpair_per_sec=35.80,fail=0,final=NA
+malloc_4t_nolock,threads=4,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=7.90,Mpair_per_sec=126.51,fail=0,final=NA
+malloc_4t_lock,threads=4,locked=1,mode=malloc,vary=0,total=4000000,ns_per_pair=88.14,Mpair_per_sec=11.35,fail=0,final=NA
+run 2
+realm_1t_nolock,threads=1,locked=0,mode=realm_shared,vary=0,total=4000000,ns_per_pair=12.83,Mpair_per_sec=77.93,fail=0,final=PASS
+realm_1t_lock,threads=1,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=24.10,Mpair_per_sec=41.49,fail=0,final=PASS
+realm_4t_lock,threads=4,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=52.91,Mpair_per_sec=18.90,fail=0,final=PASS
+realm_4t_lock_vary,threads=4,locked=1,mode=realm_shared,vary=1,total=4000000,ns_per_pair=57.23,Mpair_per_sec=17.47,fail=0,final=PASS
+realm_tls_4t_nolock,threads=4,locked=0,mode=realm_tls,vary=0,total=4000000,ns_per_pair=3.46,Mpair_per_sec=288.77,fail=0,final=PASS
+realm_tls_4t_lock,threads=4,locked=2,mode=realm_tls,vary=0,total=4000000,ns_per_pair=6.29,Mpair_per_sec=159.08,fail=0,final=PASS
+realm_tls_4t_glock,threads=4,locked=1,mode=realm_tls,vary=0,total=4000000,ns_per_pair=53.81,Mpair_per_sec=18.58,fail=0,final=PASS
+malloc_1t_nolock,threads=1,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=27.88,Mpair_per_sec=35.86,fail=0,final=NA
+malloc_4t_nolock,threads=4,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=7.55,Mpair_per_sec=132.37,fail=0,final=NA
+malloc_4t_lock,threads=4,locked=1,mode=malloc,vary=0,total=4000000,ns_per_pair=88.32,Mpair_per_sec=11.32,fail=0,final=NA
+run 3
+realm_1t_nolock,threads=1,locked=0,mode=realm_shared,vary=0,total=4000000,ns_per_pair=12.84,Mpair_per_sec=77.91,fail=0,final=PASS
+realm_1t_lock,threads=1,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=24.15,Mpair_per_sec=41.40,fail=0,final=PASS
+realm_4t_lock,threads=4,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=53.18,Mpair_per_sec=18.80,fail=0,final=PASS
+realm_4t_lock_vary,threads=4,locked=1,mode=realm_shared,vary=1,total=4000000,ns_per_pair=57.34,Mpair_per_sec=17.44,fail=0,final=PASS
+realm_tls_4t_nolock,threads=4,locked=0,mode=realm_tls,vary=0,total=4000000,ns_per_pair=3.43,Mpair_per_sec=291.15,fail=0,final=PASS
+realm_tls_4t_lock,threads=4,locked=2,mode=realm_tls,vary=0,total=4000000,ns_per_pair=6.25,Mpair_per_sec=160.11,fail=0,final=PASS
+realm_tls_4t_glock,threads=4,locked=1,mode=realm_tls,vary=0,total=4000000,ns_per_pair=51.62,Mpair_per_sec=19.37,fail=0,final=PASS
+malloc_1t_nolock,threads=1,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=27.92,Mpair_per_sec=35.82,fail=0,final=NA
+malloc_4t_nolock,threads=4,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=7.66,Mpair_per_sec=130.58,fail=0,final=NA
+malloc_4t_lock,threads=4,locked=1,mode=malloc,vary=0,total=4000000,ns_per_pair=87.58,Mpair_per_sec=11.42,fail=0,final=NA
+run 4
+realm_1t_nolock,threads=1,locked=0,mode=realm_shared,vary=0,total=4000000,ns_per_pair=12.81,Mpair_per_sec=78.08,fail=0,final=PASS
+realm_1t_lock,threads=1,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=24.11,Mpair_per_sec=41.48,fail=0,final=PASS
+realm_4t_lock,threads=4,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=52.46,Mpair_per_sec=19.06,fail=0,final=PASS
+realm_4t_lock_vary,threads=4,locked=1,mode=realm_shared,vary=1,total=4000000,ns_per_pair=56.66,Mpair_per_sec=17.65,fail=0,final=PASS
+realm_tls_4t_nolock,threads=4,locked=0,mode=realm_tls,vary=0,total=4000000,ns_per_pair=3.29,Mpair_per_sec=303.78,fail=0,final=PASS
+realm_tls_4t_lock,threads=4,locked=2,mode=realm_tls,vary=0,total=4000000,ns_per_pair=6.40,Mpair_per_sec=156.16,fail=0,final=PASS
+realm_tls_4t_glock,threads=4,locked=1,mode=realm_tls,vary=0,total=4000000,ns_per_pair=52.54,Mpair_per_sec=19.03,fail=0,final=PASS
+malloc_1t_nolock,threads=1,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=27.93,Mpair_per_sec=35.80,fail=0,final=NA
+malloc_4t_nolock,threads=4,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=7.67,Mpair_per_sec=130.45,fail=0,final=NA
+malloc_4t_lock,threads=4,locked=1,mode=malloc,vary=0,total=4000000,ns_per_pair=89.55,Mpair_per_sec=11.17,fail=0,final=NA
+run 5
+realm_1t_nolock,threads=1,locked=0,mode=realm_shared,vary=0,total=4000000,ns_per_pair=12.82,Mpair_per_sec=78.02,fail=0,final=PASS
+realm_1t_lock,threads=1,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=24.09,Mpair_per_sec=41.51,fail=0,final=PASS
+realm_4t_lock,threads=4,locked=1,mode=realm_shared,vary=0,total=4000000,ns_per_pair=52.70,Mpair_per_sec=18.97,fail=0,final=PASS
+realm_4t_lock_vary,threads=4,locked=1,mode=realm_shared,vary=1,total=4000000,ns_per_pair=56.87,Mpair_per_sec=17.59,fail=0,final=PASS
+realm_tls_4t_nolock,threads=4,locked=0,mode=realm_tls,vary=0,total=4000000,ns_per_pair=3.38,Mpair_per_sec=295.96,fail=0,final=PASS
+realm_tls_4t_lock,threads=4,locked=2,mode=realm_tls,vary=0,total=4000000,ns_per_pair=6.16,Mpair_per_sec=162.38,fail=0,final=PASS
+realm_tls_4t_glock,threads=4,locked=1,mode=realm_tls,vary=0,total=4000000,ns_per_pair=52.81,Mpair_per_sec=18.94,fail=0,final=PASS
+malloc_1t_nolock,threads=1,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=27.97,Mpair_per_sec=35.76,fail=0,final=NA
+malloc_4t_nolock,threads=4,locked=0,mode=malloc,vary=0,total=4000000,ns_per_pair=8.02,Mpair_per_sec=124.70,fail=0,final=NA
+malloc_4t_lock,threads=4,locked=1,mode=malloc,vary=0,total=4000000,ns_per_pair=88.35,Mpair_per_sec=11.32,fail=0,final=NA
