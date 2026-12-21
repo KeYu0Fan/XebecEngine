@@ -1,0 +1,21 @@
+#doc 重构迁移计划#
+
+##来源##
+- 规范: doc/doc重构.txt
+- 旧 info: 全局文档吸收到 info/README.txt; 每层文档吸收到 info/<layer>.txt
+- 旧 test: 源码按 layer 移动; 旧模块 README 吸收到 test/<type>/core/core.txt
+- 新增: draft/, plan/
+
+##移动##
+- test/unit/{as,diag,format,math,struct,system} -> test/unit/core/{...}
+- test/stress/{struct,diag} -> test/stress/core/{struct,diag}
+- test/bench/{struct,math,diag,format} -> test/bench/core/{...}
+- test/bench/arena -> test/bench/core/struct/arena
+- doc重构.txt -> plan/doc重构.txt
+- info/设计备忘.txt -> plan/历史设计备忘.txt
+
+##未知##
+- STATIC/ 内部目录不写入公开文档；API 提取排除 STATIC/ 头文件
+- API 语义无法从现有注释确认的位置保留 ？？？
+- 性能字段在无明确测量数据时保留 ？？？
+- 旧文档中的旧路径已做字符串映射; 无法自动判断的链接在 plan 中人工复核

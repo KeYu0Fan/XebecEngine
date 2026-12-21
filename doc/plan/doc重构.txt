@@ -1,0 +1,64 @@
+doc
+{
+    info /* 文档 用于记录框架和每个层级的详情 */
+    {
+        core.txt /* 接下来采用mkdoc格式书写 */
+        {
+        #core 核心#
+        1. 提供核心定义，类型定义typedef、errorcode，基础工具format、error、mem，基础宏comdef、eximport、platform。
+         2. 提供核心能力，算法algo、as解析、diag诊断、math数学、mory内存分配、resmgr资源管理、struct结构体、system系统能力。
+        ##typedef##
+        定义了定宽、布尔、键、错误码、比较、标量、有符号数值、无符号数值、不透明句柄、泛型指针、对象这些类型。
+       ##comdef##
+        ...
+        ##algo##
+        ###algo###
+        >聚合头
+        ###sort###
+        1. sort排序
+             1. 快排
+                 1. 原型
+                     >  void sort_quick(void* src, qty_t count, qty_t elem, cmp_t(*cmp)(void*, void*));
+                 2. 作用
+                     >用于连续相同元素的排序
+                 3. 参数
+                     > src 为数据缓冲区首地址，
+                     > count 为数据缓冲区元素个数，
+                     > elem 为数据缓冲区元素字节大小，
+                     > cmp 为比较函数，返回差值。
+                 4. 返回
+                     >无返回
+                 5. 性能
+                     > 原地排序，性能平均 O(n log n), 最坏 O(n²)。
+                 6. 缺陷
+                     >不保证相等元素的相对位置。
+             ...
+        ...
+        }
+        drivers.txt
+        editor.txt
+        ...
+    }
+    test /* 测试文件及测试结果 */
+    {
+        unit
+        {
+             core
+             {
+                 core.txt /* 测试结果 */
+                 {
+                      #core 核心#
+                      ##struct##
+                      ###realm###
+                      ####构建####
+                     > 热路径函数？？？ns，冷路径函数？？？ns。
+                     ...
+                 }
+                 ...
+             }
+        }
+        stress
+        bench
+        ...
+    }
+}

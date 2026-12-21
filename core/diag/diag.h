@@ -1,4 +1,5 @@
 #ifndef DIAG_DIAG_H
+/* 诊断聚合头 */
 #define DIAG_DIAG_H
 #include "core/platform.h"
 #include "core/eximport.h"

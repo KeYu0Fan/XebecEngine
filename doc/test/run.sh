@@ -20,13 +20,13 @@ run_test() {
 
 # format
 run_test test_format \
-    "$ROOT/doc/test/unit/format/test_format.c" \
+    "$ROOT/doc/test/unit/core/format/test_format.c" \
     "$ROOT/core/format.c" \
     "$ROOT/core/mem.c"
 
 # as/ini
 run_test test_as \
-    "$ROOT/doc/test/unit/as/test.c" \
+    "$ROOT/doc/test/unit/core/as/test.c" \
     "$ROOT/core/as/ini.c" \
     "$ROOT/core/error.c" \
     "$ROOT/core/struct/arena.c" \
@@ -42,20 +42,20 @@ for f in "$ROOT"/core/struct/*.c; do
     esac
 done
 run_test test_struct \
-    "$ROOT/doc/test/unit/struct/test_struct.c" \
+    "$ROOT/doc/test/unit/core/struct/test_struct.c" \
     $STRUCT_SRC \
     "$ROOT/core/mem.c" \
     "$ROOT/core/algo/sort.c"
 
 # realm
 run_test test_realm \
-    "$ROOT/doc/test/unit/struct/test_realm.c" \
+    "$ROOT/doc/test/unit/core/struct/test_realm.c" \
     "$ROOT/core/struct/realm.c"
 
 # system
 set -- "$ROOT"/core/system/*.c
 "$CC" $CFLAGS -o "$OUT/test_system" \
-    "$ROOT/doc/test/unit/system/test_system.c" \
+    "$ROOT/doc/test/unit/core/system/test_system.c" \
     "$@" \
     -pthread -ldl -lm -lcap
 "$OUT/test_system"
@@ -63,7 +63,7 @@ set -- "$ROOT"/core/system/*.c
 # diag/relay
 set -- "$ROOT"/core/system/*.c
 "$CC" $CFLAGS -o "$OUT/test_relay" \
-    "$ROOT/doc/test/unit/diag/test_relay.c" \
+    "$ROOT/doc/test/unit/core/diag/test_relay.c" \
     "$ROOT/core/diag/relay.c" \
     "$ROOT/core/mory/mory.c" \
     "$ROOT/core/mem.c" \
@@ -75,7 +75,7 @@ set -- "$ROOT"/core/system/*.c
 # diag/log/debug
 set -- "$ROOT"/core/system/*.c
 "$CC" $CFLAGS -o "$OUT/test_log_debug" \
-    "$ROOT/doc/test/unit/diag/test_log_debug.c" \
+    "$ROOT/doc/test/unit/core/diag/test_log_debug.c" \
     "$ROOT/core/diag/relay.c" \
     "$ROOT/core/diag/log.c" \
     "$ROOT/core/diag/debug.c" \

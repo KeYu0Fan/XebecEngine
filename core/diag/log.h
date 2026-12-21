@@ -1,4 +1,5 @@
 #ifndef DIAG_LOG_H
+/* 日志 */
 #define DIAG_LOG_H
 #include "core/platform.h"
 #include "core/eximport.h"

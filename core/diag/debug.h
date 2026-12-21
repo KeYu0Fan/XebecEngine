@@ -1,4 +1,5 @@
 #ifndef DIAG_DEBUG_H
+/* 调试 */
 #define DIAG_DEBUG_H
 #include "core/platform.h"
 #include "core/eximport.h"

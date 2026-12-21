@@ -1,0 +1,41 @@
+#editor 编辑器#
+
+##README##
+
+editor 编辑器层
+================
+定位: 编辑器/工具: 视口、层级、属性、资源浏览.
+
+职责
+----
+- 编辑器 UI 与场景/资源交互;
+- 工具链入口;
+- 不把编辑器策略下沉到 core/servers.
+
+当前状态
+--------
+未开始. 目录结构见 结构.txt.
+
+##结构##
+
+editor 目录结构
+===========
+
+editor  //编辑器
+{
+    app  //入口/主控
+    asset_browser  //资源浏览器
+    docks  //停靠面板
+    viewport  //视口
+    inspector  //属性检查器
+    scene  //场景层级
+    project  //项目管理
+    export  //导出
+    import  //导入管线
+    script  //脚本编辑
+    debugger  //调试面板
+    plugins  //插件
+    settings  //设置
+    theme  //主题
+    tools  //工具
+}

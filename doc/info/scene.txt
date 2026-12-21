@@ -1,0 +1,36 @@
+#scene 场景#
+
+##README##
+
+scene 场景层
+============
+定位: 节点树、transform、资源、序列化、2d/3d/gui.
+
+职责
+----
+- 场景组织与更新;
+- 资源引用/序列化;
+- 2d/3d/gui 子模块可互相使用;
+- 建议只经 servers 使用 platform/drivers, 避免换后端牵动场景.
+
+当前状态
+--------
+未开始. 目录结构见 结构.txt.
+
+##结构##
+
+scene 目录结构
+==========
+
+scene  //场景
+{
+    main  //节点/场景树/视口
+    2d  //2D 节点
+    3d  //3D 节点
+    gui  //GUI 控件
+    resources  //资源类型
+    animation  //动画
+    audio  //音频节点
+    theme  //主题
+    debugger  //场景调试
+}

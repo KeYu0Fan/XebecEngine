@@ -32,7 +32,7 @@ typedef u64_t qty_t;
 typedef void* handle_t;
 /* 泛型指针 */
 typedef void* ptr_t;
-/* */
+/* 对象 */
 typedef union
 {
 	s8_t s8;

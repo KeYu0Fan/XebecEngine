@@ -17,12 +17,12 @@ $commonArgs = @('/nologo', '/W4', '/utf-8', '/std:c11', "/I$root")
 
 $realmArgs = $commonArgs + @(
     '/Fe:realm_stress.exe',
-    "$root\doc\test\stress\struct\realm_stress.c",
+    "$root\doc\test\stress\core\struct\realm_stress.c",
     "$root\core\struct\realm.c"
 )
 
 $diagSources = @(
-    "$root\doc\test\stress\diag\relay_stress.c",
+    "$root\doc\test\stress\core\diag\relay_stress.c",
     "$root\core\diag\relay.c",
     "$root\core\mory\mory.c",
     "$root\core\mem.c",

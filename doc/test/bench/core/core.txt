@@ -1,0 +1,604 @@
+#core 核心#
+
+##bench##
+
+性能基准
+========
+
+用途:
+  测吞吐/延迟/分配次数, 输出数字, 不做 pass/fail 断言.
+
+已完成:
+  arena/  arena 优势/劣势区间 (段大小、对象大小、单独释放)
+          源码 arena_bench.c, 结果 result.txt
+  math/   vec/mat/quat/geometry 热路径
+          源码 math_bench.c, 结果 result.txt
+  struct/ array/list/hash/buffer/string/life
+          源码 struct_bench.c, 结果 result.txt
+  diag/   relay 同步/异步/flush
+          源码 diag_bench.c, 结果 result.txt
+  format/ format_printf vs snprintf
+          源码 format_bench.c, 结果 result.txt
+
+计划:
+  - system: 线程创建/切换, 文件读写, mmap 分配
+
+说明:
+  需要固定环境、预热、多次取中位数; 结果记录到文档, 用于回归对比.
+  不放进 doc/test/run.ps1 的快速回归.
+
+##arena##
+
+arena 优势/劣势区间测试
+========================
+
+目标
+----
+观察 arena 在不同段大小、对象大小、释放模式下的：
+  - 元数据/段尾开销
+  - 分配速度
+  - 单独释放后的空洞复用能力
+
+测试文件
+--------
+  arena_bench.c   测试源码
+  result.txt      当前机器上的运行结果
+
+构建
+----
+Windows / MSVC:
+  cl /nologo /W4 /utf-8 /std:c11 /I <repo> arena_bench.c ^
+     <repo>\core\struct\arena.c <repo>\core\mem.c /Fe:arena_bench.exe
+
+Linux / gcc:
+  gcc -std=c11 -O2 -I <repo> arena_bench.c \
+      <repo>/core/struct/arena.c <repo>/core/mem.c -o arena_bench
+
+运行:
+  arena_bench.exe > result.txt
+
+口径
+----
+- cap = 16MB 级别的 arena，实际 cap 含段头/arena 头；
+- overhead = (cap - payload) / cap；
+- payload = allocs * align8(obj)；
+- tail = 分配失败后 arena_remain(inner=1)，即当前段尾剩余；
+- churn：先填满，每隔 free_every 个释放一个，再尝试分配同样数量；
+- ns/alloc 是 CPU 高精度计时，绝对值随机器变化，看相对趋势。
+
+优势区间
+--------
+小对象、顺序分配、批量释放：
+
+  seg     obj    overhead   ns/alloc
+  4KB     16     1.16%      4.59
+  64KB    16     0.07%      4.40
+  256KB   16     0.02%      4.36
+
+段越大，arena 头/段头占比越低，分配速度接近 bump 的极限。
+
+中间区间
+--------
+  seg     obj    overhead   ns/alloc
+  4KB     1KB    1.16%      5.32
+  64KB    1KB    0.07%      4.45
+
+对象仍远小于段，arena 表现稳定。
+
+劣势区间
+--------
+1. 对象接近段大小 -> 段尾浪费：
+
+  seg     obj     overhead   tail    ns/alloc
+  4KB     3000    27.61%     1096    7.84
+  64KB    60000   8.51%      5536    8.20
+
+2. 单独释放 -> bump 不能复用空洞：
+
+  seg     obj    allocs   freed   reused   fail
+  4KB     64     262144   131072  0        131072
+  64KB    64     262144   131072  0        131072
+  64KB    1KB    16384    8192    0        8192
+
+free 之后 remain_delta 为 0，说明释放的节点没有变成可分配空间；
+只有整个段 life 归零，段才会真正回收。
+
+结论
+----
+- arena 的优势：小对象、批量生命周期、无单独 free；段越大，元数据占比越低。
+- arena 的劣势：对象接近段大小（段尾浪费），或随机单独释放（空洞不可复用）。
+- “段越大越省”只对元数据成立；段尾浪费和碎片会反向增长，需要按对象大小选段。
+
+###arena result###
+
+```text
+arena benchmark, cap=16777216 bytes
+bump: seg,obj,allocs,ns/alloc,payload,cap,overhead%,segments,tail
+bump,4096,16,1048576,4.59,16777216,16973904,1.16,4096,0
+bump,4096,64,262144,4.59,16777216,16973904,1.16,4096,0
+bump,65536,16,1048576,4.40,16777216,16789584,0.07,256,0
+bump,262144,16,1048576,4.36,16777216,16780368,0.02,64,0
+bump,4096,1024,16384,5.32,16777216,16973904,1.16,4096,0
+bump,65536,1024,16384,4.45,16777216,16789584,0.07,256,0
+bump,4096,3000,4096,7.84,12288000,16973904,27.61,4096,1096
+bump,65536,60000,256,8.20,15360000,16789584,8.51,256,5536
+churn: seg,obj,allocs,freed,reused,fail,live_before,live_after,remain_delta
+churn,4096,64,262144,131072,0,131072,262144,131072,0
+churn,65536,64,262144,131072,0,131072,262144,131072,0
+churn,65536,1024,16384,8192,0,8192,16384,8192,0
+```
+
+##diag##
+
+relay 可用性/性能基准
+=====================
+
+测试内容
+--------
+relay 的输出路径：
+  out              同步输出，N 个 sink 逐个调用
+  out_filtered     channel 关闭，只走过滤检查
+  fout             强制输出，绕过过滤
+  aout             异步入队（只写 ring，不计 flush）
+  aout_flush       每条 aout 后立即 flush（锁 + 拷 stage + 调 sink）
+  aout_batch_flush 入队 N 条后一次 flush（每批 32 条）
+
+构建
+----
+Windows / MSVC:
+  cl /nologo /W4 /utf-8 /std:c11 /O2 /I <repo> diag_bench.c ^
+     <repo>\core\diag\relay.c <repo>\core\mory\mory.c <repo>\core\mem.c ^
+     <repo>\core\struct\buffer.c ^
+     <repo>\core\system\*.c /Fe:diag_bench.exe ^
+     /link advapi32.lib user32.lib
+
+  注: cmd 下 `*.c` 不会展开, 实际用 PowerShell 把 system/*.c 列出来.
+
+Linux / gcc:
+  gcc -std=c11 -O2 -I <repo> diag_bench.c \
+      <repo>/core/diag/relay.c <repo>/core/mory/mory.c <repo>/core/mem.c \
+      <repo>/core/struct/buffer.c \
+      <repo>/core/system/*.c -pthread -ldl -lm -lcap -o diag_bench
+
+运行:
+  diag_bench.exe > result.txt
+
+口径
+----
+- MSVC x64 /O2，单次运行；ns/op 是平均单次操作；
+- relay 的 time_ms=0，不起 system_timer，只测显式 flush；
+- 异步 buffer 按 n * 单条 stride 预分配，确保入队阶段不丢；
+- sink 回调只做 checksum，不写文件；
+- checksum 用于确认 sink 真被调用/数据长度正确；
+- aout 的 ns/op 只含入队，不含最后的 flush；aout_batch_flush 含入队 + 一次 flush；
+- 结果用于回归对比，不是跨平台承诺。
+
+结果（本机单次，MSVC x64 /O2）
+------------------------------
+  out 32B:       sinks=1 3.17 ns, sinks=4 7.33 ns, sinks=8 13.02 ns
+  out_filtered:  3.63 ns
+  fout:          6.79 ns
+  aout:          16B 36.47 ns, 64B 42.97 ns, 256B 64.95 ns, 1024B 147.14 ns
+  aout_flush:    64B 74.12 ns
+  aout_batch:    64B 74.74 ns
+
+观察:
+  - out 基本按 sink 数线性增长, 单 sink 约 3 ns;
+  - aout 的固定成本约 33 ns, 1024B 时约 147 ns (~7GB/s);
+  - aout_flush 64B / 4 sink 约 74 ns, 即约 13.5M 条/s;
+  - aout_batch 与逐条 flush 接近, 因为基准里 batch 用了更大的 ring, cache 命中更差;
+    50ms 定时 flush + 小 ring 更接近实际用法;
+  - 单次运行有波动, 以 result.txt 和后续回归为准.
+
+###diag result###
+
+```text
+out,payload=32,sinks=1,n=1000000,ns/op=3.17,checksum=129000000
+out,payload=32,sinks=4,n=1000000,ns/op=7.33,checksum=516000000
+out,payload=32,sinks=8,n=500000,ns/op=13.02,checksum=516000000
+out,payload=16,sinks=4,n=500000,ns/op=7.28,checksum=226000000
+out,payload=64,sinks=4,n=500000,ns/op=7.26,checksum=322000000
+out,payload=256,sinks=4,n=100000,ns/op=7.47,checksum=141200000
+out,payload=1024,sinks=4,n=50000,ns/op=7.28,checksum=224200000
+out_filtered,payload=32,sinks=4,n=1000000,ns/op=3.63,checksum=0
+fout,payload=32,sinks=4,n=1000000,ns/op=6.79,checksum=516000000
+aout,payload=16,sinks=4,n=200000,ns/op=36.47,checksum=90400000
+aout,payload=64,sinks=4,n=100000,ns/op=42.97,checksum=64400000
+aout,payload=256,sinks=4,n=50000,ns/op=64.95,checksum=70600000
+aout,payload=1024,sinks=4,n=20000,ns/op=147.14,checksum=89680000
+aout_flush,payload=64,sinks=4,n=100000,ns/op=74.12,checksum=64400000
+aout_batch_flush,payload=64,sinks=4,n=100000,ns/op=74.74,checksum=64400000
+```
+
+##format##
+
+format 性能基准：Xebec vs snprintf
+=================================
+
+测试内容
+--------
+  int       %d       s32
+  i64       %lld     s64
+  u64_hex   %llx     u64
+  f32       %f       f32
+  f32_fixed %.3f     f32
+  f64       %lf      f64
+  string    %s       const char*
+  mixed     %d %s %f
+  mixed_fixed %d %s %.3f
+
+说明
+----
+UE 的 FString::Printf / UE_LOG 是 C++/TCHAR 且受 UE 许可约束，不能直接拷进
+Xebec 的 C core。这里用同样的用例对比 CRT snprintf：它也是 format_ftos 浮点
+路径的底层，能直接看出 Xebec format_printf 的调度/解析成本。
+
+浮点输出格式：
+  Xebec 的 %.3f / %8.3f 与 snprintf 一致；
+  不带 precision 的 %f 输出最短往返（如 1.5），和 snprintf "%f" 的 1.500000
+  不同，所以 f32/mixed 的 %f 只看耗时，不比字符串一致性。
+
+构建
+----
+Windows / MSVC:
+  cl /nologo /W4 /utf-8 /std:c11 /O2 /I <repo> format_bench.c ^
+     <repo>\core\format.c <repo>\core\mem.c /Fe:format_bench.exe
+
+Linux / gcc:
+  gcc -std=c11 -O2 -I <repo> format_bench.c \
+      <repo>/core/format.c <repo>/core/mem.c -lm -o format_bench
+
+运行:
+  format_bench.exe > result.txt
+
+口径
+----
+- MSVC x64 /O2，单次运行；ns/op 是平均单次格式化；
+- 缓冲区固定 256B，N 见 result.txt；
+- Xebec 与 snprintf 使用同一组值，先各预热 1000 次；
+- ratio = Xebec / snprintf，小于 1 表示 Xebec 更快；
+- 结果用于回归对比，不是跨平台承诺。
+
+UE 侧怎么对标
+-------------
+在 UE 工程里用同样的 7 组值循环：
+  FString::Printf(TEXT("%d"), 42)
+  FString::Printf(TEXT("%lld"), ...)
+  FString::Printf(TEXT("%llx"), ...)
+  FString::Printf(TEXT("%f"), 1.5)
+  ...
+用 FPlatformTime::Seconds() 计时；不要把引擎启动、日志文件 IO 算进去。
+UE 的 UE_LOG 还含 verbosity/输出设备，和这里的纯格式化不是一层。
+
+结果（本机单次，MSVC x64 /O2）
+------------------------------
+  int          xebec 23.14 ns  printf 32.63 ns  ratio 0.71
+  i64          xebec 54.09 ns  printf 57.10 ns  ratio 0.95
+  u64_hex      xebec 36.41 ns  printf 58.35 ns  ratio 0.62
+  f32          xebec 603.08 ns printf 179.50 ns ratio 3.36
+  f32_fixed    xebec 210.31 ns printf 197.68 ns ratio 1.06
+  f64          xebec 315.23 ns printf 180.59 ns ratio 1.75
+  string       xebec 14.48 ns  printf 31.60 ns  ratio 0.46
+  mixed        xebec 641.21 ns printf 240.53 ns ratio 2.67
+  mixed_fixed  xebec 246.30 ns printf 253.31 ns ratio 0.97
+
+结论:
+  - 整数/十六进制/字符串：Xebec 比 snprintf 快，ratio 0.46–0.95；
+  - %.3f 集成后与 snprintf 基本持平：f32_fixed 1.06，mixed_fixed 0.97；
+  - 不带 precision 的 %f 仍慢（f32 3.36、mixed 2.67），因为它走最短往返循环；
+    日志里的 float 用 %.3f 即可，不需要 format_ftos 的通用路径；
+  - 单次运行有波动，以 result.txt 和后续回归为准。
+
+###format result###
+
+```text
+int,n=1000000,xebec=23.14,printf=32.63,ratio=0.71
+i64,n=1000000,xebec=54.09,printf=57.10,ratio=0.95
+u64_hex,n=1000000,xebec=36.41,printf=58.35,ratio=0.62
+f32,n=200000,xebec=603.08,printf=179.50,ratio=3.36
+f32_fixed,n=500000,xebec=210.31,printf=197.68,ratio=1.06
+f64,n=200000,xebec=315.23,printf=180.59,ratio=1.75
+string,n=1000000,xebec=14.48,printf=31.60,ratio=0.46
+mixed,n=200000,xebec=641.21,printf=240.53,ratio=2.67
+mixed_fixed,n=500000,xebec=246.30,printf=253.31,ratio=0.97
+checksum=103363000
+```
+
+##math##
+
+math 性能基准
+=============
+
+测试内容
+--------
+vec3、mat4、quat、aabb/ray 的常用热路径。
+包含加/点乘/叉乘/归一化、矩阵乘/点变换/求逆、
+四元数乘/slerp/旋转向量、包围盒/射线求交。
+
+构建
+----
+Windows / MSVC:
+  cl /nologo /W4 /utf-8 /std:c11 /O2 /I <repo> math_bench.c ^
+     /Fe:math_bench.exe
+
+Linux / gcc:
+  gcc -std=c11 -O2 -I <repo> math_bench.c -lm -o math_bench
+
+运行:
+  math_bench.exe > result.txt
+
+口径
+----
+- MSVC x64 /O2，math 头文件全内联；
+- 每项使用 256/64/128 组输入循环取用，避免常量折叠；
+- 所有结果分量都会累加到 checksum，避免编译器 DCE 未使用分量；
+- ns/op 是单次调用平均，绝对值随机器变化，看相对趋势；
+- 没有 SIMD 手写优化，结果代表当前头文件实现。
+
+结果（当前机器）
+----------------
+  vec3_add                 0.68 ns
+  vec3_dot                 0.68 ns
+  vec3_cross               1.12 ns
+  vec3_normalize           2.46 ns
+  mat4_mul                17.73 ns
+  mat4_transform_point     1.75 ns
+  mat4_inverse            19.70 ns
+  quat_mul                 2.52 ns
+  quat_slerp              36.77 ns
+  quat_mul_vec3            2.88 ns
+  aabb_overlaps            2.74 ns
+  intersect_ray_aabb       6.32 ns
+  intersect_ray_sphere     5.97 ns
+
+观察
+----
+- vec3 基本运算已经接近单条指令级；
+- mat4_mul 是当前最重的常规运算；
+- quat_slerp 明显高于 quat_mul（含三角函数/归一化）；
+- 求交函数受提前返回影响，结果依赖输入分布；
+- 这些数字用于回归对比，不是跨平台承诺。
+
+###math result###
+
+```text
+vec3_add                 n=2000000   ns/op=0.68     sink=1091898880.000
+vec3_dot                 n=2000000   ns/op=0.68     sink=43922690048.000
+vec3_cross               n=2000000   ns/op=1.12     sink=-10980672512.000
+vec3_normalize           n=2000000   ns/op=2.46     sink=3010536.250
+mat4_mul                 n=1000000   ns/op=17.73    sink=3656014.750
+mat4_transform_point     n=1000000   ns/op=1.75     sink=219643584.000
+mat4_inverse             n=200000    ns/op=19.70    sink=755883.250
+quat_mul                 n=2000000   ns/op=2.52     sink=1888049.750
+quat_slerp               n=1000000   ns/op=36.77    sink=371093.750
+quat_mul_vec3            n=2000000   ns/op=2.88     sink=-5194313.500
+aabb_overlaps            n=2000000   ns/op=2.74     sink=640625.000
+intersect_ray_aabb       n=2000000   ns/op=6.32     sink=1578125.000
+intersect_ray_sphere     n=2000000   ns/op=5.97     sink=1578125.000
+g_sink=1578125.000
+```
+
+##struct##
+
+struct 性能基准
+===============
+
+测试内容
+--------
+array/list/hash/buffer/string/life 的常用操作，并覆盖容器的模式差异：
+  array:  内联数据(array_init) / 外部数据(array_ext) / get 复制 vs 取指针
+  list:   非环(loop=0) / 环(loop=1)
+  hash:   2 的幂容量(位与) / 非 2 的幂(取模)
+  buffer: 2 的幂 / 非 2 的幂，cover=0 / cover=1
+arena 有独立基准，var 暂不测。
+realm 另有四线程加锁基准: realm_bench.c / realm_run.ps1。
+
+构建
+----
+Windows / MSVC:
+  cl /nologo /W4 /utf-8 /std:c11 /O2 /I <repo> struct_bench.c ^
+     <repo>\core\struct\array.c <repo>\core\struct\list.c ^
+     <repo>\core\struct\hash.c <repo>\core\struct\buffer.c ^
+     <repo>\core\struct\string.c <repo>\core\struct\life.c ^
+     <repo>\core\mem.c <repo>\core\algo\sort.c ^
+     /Fe:struct_bench.exe
+
+Linux / gcc:
+  gcc -std=c11 -O2 -I <repo> struct_bench.c \
+      <repo>/core/struct/{array,list,hash,buffer,string,life}.c \
+      <repo>/core/mem.c <repo>/core/algo/sort.c -o struct_bench
+
+运行（5 次取中位数）:
+  powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 ^
+      -Exe .\struct_bench.exe -Runs 5
+
+输出:
+  result.txt  中位数 CSV (name,median_ns,min_ns,max_ns)
+  runs.txt    每次运行的原始输出
+
+口径
+----
+- MSVC x64 /O2；
+- 预分配内存，计时循环内不做 malloc/free；
+- checksum 防止结果被优化掉；
+- ns/op 是单次操作平均；表中为中位数，min/max 见 result.txt；
+- `array_push_raw` 是手写内联写入，不是公开 API，用来分离函数调用/拷贝成本；
+- O(n) 操作(array_remove_front、非环 list 尾插)用于展示复杂度。
+
+结果（5 次中位数）
+------------------
+  array_push            n=500000   6.95 ns/op
+  array_get_copy        n=500000   7.94 ns/op
+  array_get_ptr         n=500000   1.83 ns/op
+  array_push_raw        n=500000   0.76 ns/op
+  array_remove_front    n=1000     204432.60 ns/op
+  array_push_ext        n=500000   6.91 ns/op
+  array_get_ext         n=500000   8.05 ns/op
+  list_push_tail        n=20000    10823.98 ns/op   (非环 O(n))
+  list_pop_head         n=20000    2.29 ns/op
+  list_push_tail_loop   n=20000    2.14 ns/op       (环 O(1))
+  list_pop_head_loop    n=20000    2.90 ns/op
+  hash_insert           n=200000   7.28 ns/op
+  hash_find             n=200000   5.00 ns/op
+  hash_remove_half      n=100000   5.51 ns/op
+  hash_insert_mod       n=200000   7.88 ns/op
+  hash_find_mod         n=200000   5.00 ns/op
+  hash_remove_mod       n=100000   5.76 ns/op
+  buffer_push_pop       n=10000000 3.00 ns/op
+  buffer_write_read     n=1000000  19.13 ns/op
+  buffer_push_pop_mod   n=10000000 3.47 ns/op
+  buffer_full_no_cover  n=1000000  1.35 ns/op        (拒绝)
+  buffer_full_cover     n=1000000  1.82 ns/op        (覆盖)
+  str_len               n=10000000 70.68 ns/op
+  str_cmp               n=1000000  87.26 ns/op
+  str_str               n=100000   556.39 ns/op
+  life_add              n=10000000 1.15 ns/op
+  life_sub              n=10000000 1.62 ns/op
+
+观察
+----
+- 单次运行波动明显（CPU 频率/调度/缓存），所以用 5 次中位数；
+- array_get 传 0 只返回指针：~1.8 ns，且跨运行稳定；
+- array_get 传 dst 复制：~7.9 ns；
+- array_push：~7.0 ns；raw 内联写入 ~0.76 ns；
+  差距来自 array 自身函数调用 + 参数检查 + mem_mov；
+- mem 内联后 array 有改善，但要接近 raw 仍需要 array 层 inline/固定大小快路径；
+- array 内联/外部数据性能接近；
+- array_remove_front 是 memmove O(n)，~204 µs/次（50 万元素），波动较大；
+- list 非环尾插 O(n)，环模式尾插 O(1)（head->prev）；
+- hash 2 的幂与取模模式接近；
+- buffer 非 2 的幂略慢；满时 cover=0 拒绝比 cover=1 覆盖便宜；
+- str_len/str_cmp/str_str 是 1KB 字符串结果；
+- 试过把 str_len 改成 mem_chr：实测 ~97 ns，比原实现 ~70 ns 慢，已回退；
+  string 的专用字扫描比通用 mem 函数调用更适合 C 字符串；
+- life_add/sub ~1–1.6 ns。
+
+realm 基准
+----------
+文件:
+  realm_bench.c    四线程加锁分配/释放
+  realm_run.ps1    5 次中位数汇总
+  realm_result.txt 中位数结果
+  realm_runs.txt   原始输出
+
+构建 (Windows/MSVC):
+  cl /nologo /W4 /utf-8 /std:c11 /O2 /I <repo> realm_bench.c ^
+     <repo>\core\struct\realm.c <repo>\core\system\*.c ^
+     /Fe:realm_bench.exe /link advapi32.lib user32.lib
+
+运行:
+  powershell -NoProfile -ExecutionPolicy Bypass -File realm_run.ps1 ^
+     -Exe .\realm_bench.exe -Runs 5
+
+口径:
+  - 1 pair = 1 次 alloc + 1 次 free
+  - total=4000000 pairs
+  - 每次 alloc/free 各执行一次 lock/unlock
+  - 1 线程无锁:
+      realm_1t_nolock
+  - 1 线程全局锁:
+      realm_1t_lock
+  - 4 线程共享一个 realm + 全局锁:
+      realm_4t_lock
+      realm_4t_lock_vary (请求 64..256 字节)
+  - 4 线程 TLS(每线程一个 realm) + 无锁:
+      realm_tls_4t_nolock
+  - 4 线程 TLS + 每线程独立锁:
+      realm_tls_4t_lock (锁不共享, 用于测锁开销)
+  - 4 线程 TLS + 全局锁:
+      realm_tls_4t_glock
+  - malloc/free 对照:
+      malloc_1t_nolock
+      malloc_4t_nolock
+      malloc_4t_lock
+  - realm_env 和每线程锁加 padding, 避免相邻 stat/锁的 false sharing
+  - MSVC x64 /O2, 5 次中位数
+
+结果:
+  name                   ns/pair   Mpair/s
+  realm_1t_nolock          12.83      77.94
+  realm_1t_lock            24.11      41.48
+  realm_4t_lock            52.91      18.90
+  realm_4t_lock_vary       56.87      17.58
+  realm_tls_4t_nolock       3.43     291.55
+  realm_tls_4t_lock         6.29     158.98
+  realm_tls_4t_glock       52.54      19.03
+  malloc_1t_nolock         27.93      35.80
+  malloc_4t_nolock          7.67     130.38
+  malloc_4t_lock           88.32      11.32
+
+观察:
+  - 单线程无锁 realm ~78 Mpair/s，约 12.8 ns/pair.
+  - 单线程加锁 realm ~41.5 Mpair/s，per-op lock 使每对操作慢约 2 倍；
+    每个 pair 有两次 lock/unlock.
+  - 4 线程共享一个 realm + 全局锁 ~18.9 Mpair/s；
+    低于单线程加锁, 说明锁竞争是主要瓶颈.
+  - 4 线程 TLS 无锁 ~291.6 Mpair/s；约为单线程的 3.74 倍,
+    接近 4 线程理想扩展 (94%).
+  - 4 线程 TLS + 每线程锁 ~159 Mpair/s；锁本身仍明显降吞吐,
+    但没有跨线程争用.
+  - 4 线程 TLS + 全局锁 ~19.0 Mpair/s，与共享 realm + 全局锁接近；
+    说明瓶颈是全局锁, 不是 realm 共享本身.
+  - 同条件对比 (4 线程无用户锁): realm TLS 291.55 vs malloc 130.38,
+    约 2.24 倍.
+  - 同条件对比 (4 线程全局锁): realm 18.90 vs malloc 11.32,
+    约 1.67 倍.
+  - 单线程无锁: realm 77.94 vs malloc 35.80, 约 2.18 倍.
+  - Godot/UE 没有同层 realm 对象，不能直接作为同 API 对照.
+
+说明
+----
+- var 的结构/契约复杂，暂不做微基准；
+- arena 见 bench/arena/；
+- 这些数字用于回归对比，不是跨平台承诺.
+
+###struct result###
+
+```text
+struct benchmark, median of 5 runs
+name,median_ns,min_ns,max_ns
+array_get_copy,7.94,7.78,9.95
+array_get_ext,8.05,7.68,9.36
+array_get_ptr,1.83,1.81,2.97
+array_push,6.95,6.91,8.05
+array_push_ext,6.91,6.82,7.07
+array_push_raw,0.76,0.71,1.00
+array_remove_front,204432.60,203152.20,208362.10
+buffer_full_cover,1.82,1.82,2.01
+buffer_full_no_cover,1.35,1.35,1.36
+buffer_push_pop,3.00,2.96,3.05
+buffer_push_pop_mod,3.47,3.45,3.72
+buffer_write_read,19.13,19.09,20.96
+hash_find,5.00,4.99,5.54
+hash_find_mod,5.00,4.99,5.88
+hash_insert,7.28,7.19,7.63
+hash_insert_mod,7.88,7.35,9.37
+hash_remove_half,5.51,5.49,5.76
+hash_remove_mod,5.76,5.72,5.85
+life_add,1.15,1.13,1.16
+life_sub,1.62,1.61,1.62
+list_pop_head,2.29,2.08,2.49
+list_pop_head_loop,2.90,2.73,2.91
+list_push_tail,10823.98,10790.17,10915.43
+list_push_tail_loop,2.14,2.12,2.15
+str_cmp,87.26,86.55,88.50
+str_len,70.68,70.10,72.26
+str_str,556.39,551.52,561.75
+```
+
+###realm result###
+
+```text
+realm benchmark, median of 5 runs
+name,median_ns_per_pair,min_ns_per_pair,max_ns_per_pair,median_Mpair_per_sec
+malloc_1t_nolock,27.93,27.88,27.97,35.80
+malloc_4t_lock,88.32,87.58,89.55,11.32
+malloc_4t_nolock,7.67,7.55,8.02,130.38
+realm_1t_lock,24.11,24.09,24.15,41.48
+realm_1t_nolock,12.83,12.81,13.03,77.94
+realm_4t_lock,52.91,52.46,56.15,18.90
+realm_4t_lock_vary,56.87,56.66,57.34,17.58
+realm_tls_4t_glock,52.54,51.62,53.81,19.03
+realm_tls_4t_lock,6.29,6.16,6.40,158.98
+realm_tls_4t_nolock,3.43,3.29,3.46,291.55
+```

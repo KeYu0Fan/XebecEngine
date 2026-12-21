@@ -1,0 +1,906 @@
+#core 核心#
+
+##README##
+
+core 核心层
+===========
+定位: 引擎的地基; 只向下依赖 platform/typedef/comdef/config, 不依赖上层.
+
+能力
+----
+math      向量/矩阵/四元数/几何/工具
+struct    array/buffer/hash/list/string/var/life/arena/realm
+system    线程/文件/时间/mmap/进程/网络/控制台/cmd/env/info/pipe/priv/dynlib
+format    dtos/utos/ftos/mtos + stod/stou/stof/stom + format_printf
+error     errorcode.h 枚举 + error.c/h 转字符串
+as/ini    加载/保存/检查/查找/插入/删除/修改; 无转义
+as/json   空壳, 方案未定
+diag      relay(sync/async/filter/batch/timer) + log + debug(面包屑/crash)
+mory      malloc 注入壳; 统计/后端未接
+mem       小端、按平台对齐能力分流的 mem_* 实现
+resmgr    空壳
+
+边界
+----
+- core 不持有 main/窗口循环/资源目录; 由宿主工程链接.
+- diag 只做机制: relay 分发, log 薄封装, debug 失败上下文;
+  性能/内存统计归 editor/profiler.
+- 低层不隐藏分配; 需要内存时由调用方/resmgr 注入.
+- 大端不支持; 非对齐合成分支待 ARM 验证.
+
+状态
+----
+- info/core.txt      模块完成度/风险
+- info/core.txt      目录与文件
+- info/core.txt      内部依赖
+- 测试: Windows MSVC / Linux gcc 全 PASS; 详见 ../test/README.txt.
+- 设计: ../design/core(双 buffer/realm), ../design/参考(约定).
+
+##状态##
+
+core 模块状态
+=============
+core/math       完成: 向量/矩阵/四元数/几何/工具
+core/struct     功能完成: array/buffer/hash/list/string/var/life/arena/realm
+                realm 单元测试与 200000 次随机压力测试均通过
+                (见 doc/test/unit/core/core.txt、doc/test/stress/core/core.txt)
+core/system     完成: 线程/文件/时间/mmap/进程/网络/控制台等
+core/format     完成: dtos/utos/ftos/mtos + stod/stou/stof/stom + format_printf
+core/error      完成: errorcode.h 枚举 + error.c/h 转字符串
+                已通过 as 测试链接
+core/as/ini     完成: 加载/保存/检查/查找/插入/删除/修改
+                根 section 为 ""; 不复制整段文本, 逐条复制 key/value;
+                ini_init 失败只释放自身; 无转义
+core/as/json    空壳: json.c 6 行, json.h 17 行
+core/diag/log   完成: init/del/set_async/printf 同步与异步; 依赖 relay+format
+core/diag/debug 基础完成: init/del/msg/dump/printf; 固定环覆盖最旧;
+                crash 强制输出 reason+面包屑后 system_process_kill_self
+core/diag/relay 完成: 同步/异步/过滤/batch/system_timer; 依赖 mory_init
+                双 buffer 零拷贝方案已记录(../design/core/未实现/异步双buffer.txt), 暂不实现
+                多线程 aout/flush 压力测试通过 (见 doc/test/stress/core/core.txt)
+core/diag/diag.h 聚合头
+core/mory       可编译: malloc 注入壳; 统计未接
+core/mem        完成: mem.c 427 行
+core/resmgr     空壳: cache/registry 未实现
+
+##结构##
+
+core 目录结构
+=========
+
+core  //核心
+{
+    algo  //算法
+    {
+        algo.h  //聚合头
+        sort.c/h  //排序
+    }
+    as  //解析
+    {
+        as.h  //聚合头
+        ini.c/h  //ini
+        json.c/h //josn
+    }
+    diag  //诊断
+    {
+        debug.c/h  //调试
+        log.c/h  //日志
+        diag.h  //聚合头
+        relay.c/h  //转播
+    }
+    math  //数学
+    {
+        geometry  //几何
+        {
+            aabb.c/h  //轴对齐包围盒
+            sphere.c/h  //球
+            plane.c/h  //平面 法线
+            ray.c/h  //射线
+            segment.c/h  //线段
+            triangle.c/h  //三角形
+            capsule.c/h  //胶囊体
+            obb.c/h  //有向包围盒
+            transform.c/h  //变换
+            frustum.c/h  //视锥体
+            intersect.c/h  //相交测试
+            geometry.h  //聚合头
+        }
+        matrix  //矩阵
+        {
+            mat2.c/h
+            mat3.c/h
+            mat4.c/h
+            matrix.h  //聚合头
+        }
+        quat  //四元数
+        {
+            quat.c/h  //四元数
+            quat_convert.h  //四元数与矩阵/欧拉角/TRS 互转
+        }
+        utils  //工具
+        {
+            color.c/h  //颜色
+            curve.c/h  //曲线插值
+            fixed.c/h  //定点数
+            half.c/h  //半精度浮点数
+            noise.c/h  //噪声
+            random.c/h  //随机数
+            utils.h  //聚合头
+        }
+        vector  //矢量
+        {
+            vec2.c/h
+            vec3.c/h
+            vec4.c/h
+            vector.h  //聚合头
+            vec_convert.c/h
+        }
+        constants.h  //常量
+        math.h  //聚合头
+        scalar.h  //标量
+    }
+    mory  //分配器
+    {
+        mory.c/h  //内存分配器
+    }
+    resmgr  //资源管理器
+    {
+    
+    }
+    struct  //数据结构
+    {
+        arena.c/h  //内存结构 添加了段回收机制
+        array.c/h  //数组
+        buffer.c/h  //缓冲区 添加了是否覆盖机制
+        hash.c/h  //哈希表 侵入式的链地址法
+        life.c/h  //生命计数 
+        list.c/h  //链表 添加了是否为环机制
+        realm.c/h  //内存结构 通过节点和引用实现空洞的快速复用
+        string.c/h  //asllc字符串
+        struct.h  //聚合头
+        var.c/h  //泛类型变量 通过契约创建类型
+    }
+    system  //系统
+    {
+        cmd.c/h  //命令
+        console.c/h  //控制台 只有重置设置获取机制 聚合头不存在此
+        dynlib.c/h  //链接动态库
+        env.c/h  //环境变量
+        file.c/h  //文件
+        info.c/h  //系统信息
+        mmap.c/h  //内存
+        net.c/h  //网络
+        pipe.c/h  //管道
+        priv.c/h  //权限
+        process.c/h  //进程
+        system.h  //聚合头
+        thread.c/h  //线程
+        time.c/h  //时间
+    }
+    comdef.h  //通用宏定义
+    config.h  //核心启用宏
+    core.h  //核心聚合头
+    error.c/h  //错误码转字符串
+    errorcode.h  //错误码枚举
+    eximport.h  //导出导入 cpp适配 内联 宏
+    format.c/h  //格式转换
+    mem.c/h  //内存操作
+    platform.h  //平台宏
+    typedef.h  //基础类型定义
+}
+
+##依赖##
+
+core 内部依赖
+=========
+
+core 内部
+--------
+platform/typedef/comdef/config   无外部依赖
+mem                             无
+format                          mem
+error                           无(仅 typedef)
+math                            无
+struct                          mem
+system                          core(platform/system 自有 内部实现)
+as/ini                          struct(arena/string), error
+as/json                         未实现
+diag/relay                      mory, struct/buffer, system(thread/time)
+diag/log                        diag/relay, format, struct/string
+diag/debug                      diag/relay, format, mory, system(thread/process), struct/string
+mory                            system(thread/mmap/time), mem
+
+##typedef##
+> 来源: core/typedef.h
+```c
+#ifndef CORE_TYPEDEF_H
+#define CORE_TYPEDEF_H
+
+/* ---- 定宽基础类型 ---- */
+typedef signed char        s8_t;
+typedef unsigned char      u8_t;
+typedef short              s16_t;
+typedef unsigned short     u16_t;
+typedef int                s32_t;
+typedef unsigned int       u32_t;
+typedef signed long long   s64_t;
+typedef unsigned long long u64_t;
+typedef float              f32_t;
+typedef double             f64_t;
+
+/* ---- 语义类型 ---- */
+/* 布尔: 非 0 为真 */
+typedef s32_t bool_t;
+/* 哈希键 */
+typedef s32_t key_t;
+/* 错误码 */
+typedef s32_t err_t;
+/* 比较结果 */
+typedef s32_t cmp_t;
+/* 标量(参考 Godot; 整体切双精度时改为 f64_t) */
+typedef f32_t real_t;
+/* 有符号数量/差值 */
+typedef s64_t sqty_t;
+/* 数量/大小/下标 */
+typedef u64_t qty_t;
+/* 不透明句柄 */
+typedef void* handle_t;
+/* 泛型指针 */
+typedef void* ptr_t;
+/* 对象 */
+typedef union
+{
+	s8_t s8;
+	u8_t u8;
+	s16_t s16;
+	u16_t u16;
+	s32_t s32;
+	u32_t u32;
+	s64_t s64;
+	u64_t u64;
+	f32_t f32;
+	f64_t f64;
+	char* string;
+	void* ptr;
+}object_t;
+
+
+#endif
+```
+
+##comdef##
+> 来源: core/comdef.h
+```c
+#ifndef CORE_COMDEF_H
+#define CORE_COMDEF_H
+
+
+/* char最高位 */
+#define COM_BYTE_HIGH 0x80
+/* char最低位 */
+#define COM_BYTE_LOW 0x01
+/* 单字节位数 */
+#define COM_BYTE_BIT 8
+/* 重复构造单字节 */
+#define COM_BYTE_REPEAT 0x0101010101010101ULL
+
+/* 内存行缓冲大小 这是一个优化判断标准 */
+#define COM_SMALL_SIZE 32
+/* 哈希初始值 */
+#define COM_HASH_SEED (0xcbf29ce484222325ULL)
+/* 哈希混淆值 */
+#define COM_HASH_MUL  (0x100000001b3ULL)
+/* 栈缓冲区大小 */
+#define COM_MEM_STACK 4096
+
+/* 标准行为 */
+#define COM_STD 1
+/* 优化行为 */
+#define COM_PREF 1
+/* 立即清理 */
+#define COM_CLEAR 1
+/* 调式状态 */
+#define COM_DEBUG 1
+/* 无别名提示|restrict */
+#define COM_RESTRICT 1
+/* 启用对齐支持 */
+#define COM_ALIGN 1
+
+/* 参数检查返回行为 */
+#define COM_RETURN(cmp, ret) do{ if( cmp ) return ret; }while(0)
+/* 手动内联代码 */
+#define COM_DO(code) do{ code }while(0)
+/* 重复任意位模式 */
+#define COM_REPEAT_PATTERN(multiplier, type, pattern) ((type)multiplier * (type)pattern)
+/* 拼接 */
+#define COM_CAT_(prefix, data)  prefix ## data
+#define COM_CAT(prefix, data)  COM_CAT_(prefix, data)
+/* 计算未知类型单元大小 按void*计算 会向上取整 */
+#define COM_UNITS(size) (((size) + sizeof(void*) - 1) / sizeof(void*))
+/* 编译条件静态检查 */
+#define COM_STATIC_ASSERT(cmp, name) typedef char COM_CAT(name, __LINE__)[ (cmp) ? 1 : -1]
+/* 编译条件动态检查 为假触发 */
+#define COM_ASSERT(cmp, call) COM_DO(if(!(cmp)) { call(); })
+/* 模块启用 */
+#define COM_USE(def)  1
+
+
+#if (COM_RESTRICT == 0)
+#if defined(PLATFORM_RESTRICT)
+#undef PLATFORM_RESTRICT
+#endif
+#define PLATFORM_RESTRICT
+#endif
+#if (COM_ALIGN == 1)
+#if defined(PLATFORM_ALIGN)
+#undef PLATFORM_ALIGN
+#endif
+#define PLATFORM_ALIGN 1
+#endif
+
+
+#endif
+```
+
+##errorcode##
+> 来源: core/errorcode.h
+```c
+#ifndef CORE_ERRORCODE_H
+#define CORE_ERRORCODE_H
+#include "core/platform.h"
+#include "core/eximport.h"
+#include "core/typedef.h"
+#include "core/comdef.h"
+EXTERN_C_BEGIN
+
+
+enum error
+{
+	/* 未知错误 */
+	ERROR_UNKNOWN = -1,
+	/* 没有发现错误 */
+	ERROR_NULL = 0,
+	/* 违法参数传入 */
+	ERROR_PARAMETER = 1,
+	/* 语法错误 */
+	ERROR_SYNTAX = 2,
+	/* 功能暂无实现 */
+	ERROR_UNFULFILL,
+	/* 无法申请内存 */
+	ERROR_MEMORY_LACK,
+	/* 内存覆盖行为 */
+	ERROR_MEMORY_OVER,
+
+};
+
+
+EXTERN_C_END
+#endif
+```
+
+##format##
+> 能力: format_dtos, format_utos, format_ftos, format_mtos, format_stod, format_stou, format_stof, format_stom, format_printf
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数
+> 性能
+> 热: format_dtos 23.14ns
+> 冷: format_printf 641.21ns
+> 缺陷: 无
+
+
+##error##
+> 能力: error_to_string
+> 返回: const char*: 字符串指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##mem##
+> 能力: mem_cpy, mem_mov, mem_set, mem_cmp, mem_chr
+> 返回: cmp_t: ？？？；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##algo##
+
+###sort###
+> 能力: sort_quick, sort_insert, sort_merge
+> 返回: bool_t: 1 成功 / 0 失败；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 不保证相等元素的相对顺序
+
+
+##as##
+
+###ini###
+> 能力: ini_init, ini_clear, ini_safe, ini_save, ini_load, ini_find_sectn, ini_find_entry, ini_insert_sectn, ini_insert_entry, ini_remove_sectn, ini_remove_entry, ini_set_sectn_name, ini_set_entry_key, ini_set_entry_value, ini_get_sectn_name, ini_get_entry_key, ini_get_entry_value, ini_sectn_count, ini_entry_count, ini_size
+> 返回: bool_t: 1 成功 / 0 失败；const char*: 字符串指针；失败 NULL；err_t: 错误码；qty_t: 数量/下标/索引/字节数；struct ini*: 实例指针；失败 NULL；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##diag##
+
+###debug###
+> 能力: diag_debug_init, diag_debug_del, diag_debug_msg, diag_debug_dump, diag_debug_crash, diag_debug_printf
+> 返回: bool_t: 1 成功 / 0 失败；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###log###
+> 能力: diag_log_init, diag_log_del, diag_log_set_async, diag_log_printf
+> 返回: bool_t: 1 成功 / 0 失败；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###relay###
+> 能力: diag_relay_init, diag_relay_clean, diag_relay_channel, diag_relay_priority, diag_relay_batch, diag_relay_add, diag_relay_sub, diag_relay_set_channel, diag_relay_set_priority, diag_relay_get, diag_relay_out, diag_relay_aout, diag_relay_fout, diag_relay_flush
+> 返回: bool_t: 1 成功 / 0 失败；err_t: 错误码；void: 无返回
+> 性能
+> 热: diag_relay_out 3.17ns
+> 冷: diag_relay_aout 147.14ns
+> 缺陷: 无
+
+
+##math##
+
+###geometry/aabb###
+> 能力: aabb_new, aabb_new_center, aabb_empty, aabb_is_valid, aabb_corner, aabb_center, aabb_half, aabb_size, aabb_volume, aabb_area, aabb_contains_point, aabb_contains_aabb, aabb_overlaps, aabb_expand_point, aabb_merge, aabb_expand_margin, aabb_intersection, aabb_closest_point, aabb_distance_sq, aabb_transform
+> 返回: aabb: ？？？；bool_t: 1 成功 / 0 失败；real_t: 实数值；vec3: 向量值
+> 性能
+> 热: aabb_overlaps 2.74ns
+> 冷: ？？？ ？？？ns
+> 缺陷: 无
+
+
+###geometry/capsule###
+> 能力: capsule_new, capsule_from_segment, capsule_is_valid, capsule_segment, capsule_center, capsule_height, capsule_direction, capsule_closest_point, capsule_distance_sq, capsule_contains_point
+> 返回: bool_t: 1 成功 / 0 失败；capsule: ？？？；real_t: 实数值；segment: ？？？；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/frustum###
+> 能力: frustum_from_matrix, frustum_is_valid, frustum_contains_point, frustum_contains_sphere, frustum_intersects_sphere, frustum_intersects_aabb, frustum_contains_aabb, frustum_corner, frustum_corners
+> 返回: bool_t: 1 成功 / 0 失败；frustum: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/intersect###
+> 能力: intersect_ray_aabb, intersect_ray_sphere, intersect_ray_plane, intersect_ray_triangle, intersect_sphere_aabb, intersect_sphere_sphere, intersect_aabb_aabb, intersect_closest_point_segment, intersect_closest_point_triangle, intersect_segment_segment, intersect_segment_plane, intersect_segment_aabb, intersect_segment_triangle, intersect_capsule_sphere, intersect_capsule_plane, intersect_capsule_capsule, intersect_ray_obb, intersect_obb_sphere, intersect_obb_obb, intersect_obb_aabb
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；vec3: 向量值
+> 性能
+> 热: intersect_ray_aabb 6.32ns
+> 冷: ？？？ ？？？ns
+> 缺陷: 无
+
+
+###geometry/obb###
+> 能力: obb_new, obb_from_aabb, obb_is_valid, obb_axis, obb_extent, obb_corner, obb_contains_point, obb_closest_point, obb_distance_sq, obb_to_aabb
+> 返回: aabb: ？？？；bool_t: 1 成功 / 0 失败；obb: ？？？；real_t: 实数值；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/plane###
+> 能力: plane_normal, plane_distance, plane_from_vec4, plane_new, plane_empty, plane_is_valid, plane_from_point_normal, plane_from_points, plane_normalize, plane_flip, plane_distance_to_point, plane_is_point_front, plane_project_point, plane_transform, plane_reflect_matrix, plane_intersect_plane
+> 返回: bool_t: 1 成功 / 0 失败；mat4: 矩阵值；plane: ？？？；real_t: 实数值；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/ray###
+> 能力: ray_new, ray_is_valid, ray_at, ray_normalized, ray_closest_point, ray_distance_sq, ray_reflect, ray_refract, ray_transform
+> 返回: bool_t: 1 成功 / 0 失败；ray: ？？？；real_t: 实数值；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/segment###
+> 能力: segment_new, segment_is_valid, segment_direction, segment_length_sq, segment_length, segment_center, segment_at, segment_closest_point_t, segment_closest_point, segment_distance_sq, segment_contains_point
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；segment: ？？？；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/sphere###
+> 能力: sphere_new, sphere_empty, sphere_is_valid, sphere_contains_point, sphere_contains_sphere, sphere_overlaps, sphere_expand_point, sphere_merge, sphere_closest_point, sphere_distance_sq
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；sphere: ？？？；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/transform###
+> 能力: transform_identity, transform_new, transform_from_mat4, transform_to_mat4, transform_mul, transform_inv_scale, transform_inverse, transform_inverse_matrix, transform_point, transform_dir, transform_inv_point, transform_inv_dir, transform_lerp, transform_is_equal
+> 返回: bool_t: 1 成功 / 0 失败；mat4: 矩阵值；transform: ？？？；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###geometry/triangle###
+> 能力: triangle_new, triangle_is_valid, triangle_is_degenerate, triangle_normal, triangle_area, triangle_centroid, triangle_barycentric, triangle_contains_point, triangle_closest_point, triangle_distance_sq
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；triangle: ？？？；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###matrix/mat2###
+> 能力: mat2_zero, mat2_identity, mat2_new, mat2_from_cols, mat2_diag, mat2_col, mat2_row, mat2_set_col, mat2_set_row, mat2_to_cols, mat2_extract_diag, mat2_set_diag, mat2_add, mat2_sub, mat2_negate, mat2_mul_scalar, mat2_div_scalar, mat2_cwise_mul, mat2_cwise_div, mat2_lerp, mat2_mul, mat2_mul_vec2, mat2_transpose, mat2_determinant, mat2_adjugate, mat2_inverse_or, mat2_inverse, mat2_inverse_transpose, mat2_is_equal, mat2_is_equal_eps, mat2_is_finite, mat2_is_identity, mat2_is_orthogonal, mat2_is_symmetric, mat2_is_rotation, mat2_orthonormalize, mat2_to_angle, mat2_trace, mat2_dot, mat2_length_sq, mat2_length, mat2_rotate, mat2_scale, mat2_to_array, mat2_from_array
+> 返回: bool_t: 1 成功 / 0 失败；mat2: 矩阵值；real_t: 实数值；vec2: 向量值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###matrix/mat3###
+> 能力: mat3_zero, mat3_identity, mat3_new, mat3_from_cols, mat3_diag, mat3_col, mat3_row, mat3_set_col, mat3_set_row, mat3_to_cols, mat3_extract_diag, mat3_set_diag, mat3_add, mat3_sub, mat3_negate, mat3_mul_scalar, mat3_div_scalar, mat3_cwise_mul, mat3_cwise_div, mat3_lerp, mat3_mul, mat3_mul_vec3, mat3_transpose, mat3_determinant, mat3_adjugate, mat3_inverse_or, mat3_inverse, mat3_inverse_transpose, mat3_is_equal, mat3_is_equal_eps, mat3_is_finite, mat3_is_identity, mat3_is_orthogonal, mat3_is_symmetric, mat3_is_rotation, mat3_orthonormalize, mat3_trace, mat3_dot, mat3_length_sq, mat3_length, mat3_rotate_x, mat3_rotate_y, mat3_rotate_z, mat3_rotate_axis, mat3_rotate_axis_safe, mat3_scale, mat3_rotate_euler, mat3_to_euler, mat2_to_mat3, mat3_to_mat2, mat3_to_array, mat3_from_array
+> 返回: bool_t: 1 成功 / 0 失败；mat2: 矩阵值；mat3: 矩阵值；real_t: 实数值；vec3: 向量值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###matrix/mat4###
+> 能力: mat4_zero, mat4_identity, mat4_new, mat4_from_cols, mat4_diag, mat4_col, mat4_row, mat4_set_col, mat4_set_row, mat4_to_cols, mat4_get_translation, mat4_set_translation, mat4_extract_diag, mat4_set_diag, mat4_get_scale, mat4_set_scale, mat4_is_affine, mat4_add, mat4_sub, mat4_negate, mat4_mul_scalar, mat4_div_scalar, mat4_cwise_mul, mat4_cwise_div, mat4_lerp, mat4_mul, mat4_mul_add, mat4_mul_vec4, mat4_transform_point, mat4_transform_point_h, mat4_transform_dir, mat4_mul_vec3, mat4_transpose, mat4_determinant, mat4_adjugate, mat4_inverse_or, mat4_inverse, mat4_inverse_transpose, mat4_is_equal, mat4_is_equal_eps, mat4_is_finite, mat4_is_identity, mat4_is_orthogonal, mat4_is_rotation, mat4_orthonormalize, mat4_trace, mat4_dot, mat4_length_sq, mat4_length, mat3_to_mat4, mat4_translate, mat4_rotate_x, mat4_rotate_y, mat4_rotate_z, mat4_rotate_axis, mat4_rotate_axis_safe, mat4_rotate_euler, mat4_scale, mat4_compose_trs, mat4_decompose_rs, mat4_perspective, mat4_perspective_rh, mat4_perspective_infinite, mat4_frustum, mat4_perspective_off_center, mat4_ortho, mat4_ortho_2d, mat4_ndc_y_flip, mat4_ndc_z_to_gl, mat4_ndc_to_gl, mat4_look_at, mat4_look_at_rh, mat4_project, mat4_unproject, mat2_to_mat4, mat4_to_mat3, mat4_to_mat2, mat4_to_array, mat4_from_array, mat4_to_array_col, mat4_from_array_col
+> 返回: bool_t: 1 成功 / 0 失败；mat2: 矩阵值；mat3: 矩阵值；mat4: 矩阵值；real_t: 实数值；vec3: 向量值；vec4: 向量值；void: 无返回
+> 性能
+> 热: mat4_mul 17.73ns
+> 冷: mat4_inverse 19.70ns
+> 缺陷: 无
+
+
+###quat/quat###
+> 能力: quat_normalize, quat_mul, quat_negate, quat_to_mat3, quat_new, quat_identity, quat_zero, quat_from_axis_angle, quat_from_axis_angle_safe, quat_from_euler, quat_to_euler, quat_from_mat3, quat_from_mat4, quat_from_to_vectors, quat_from_look_rotation, quat_to_mat4, quat_to_axis_angle, quat_add, quat_sub, quat_scale, quat_div_scalar, quat_dot, quat_length_sq, quat_length, quat_normalize_or, quat_conjugate, quat_inverse, quat_is_equal, quat_is_equal_eps, quat_is_finite, quat_is_normalized, quat_is_zero, quat_angle, quat_axis, quat_swing_twist, quat_angle_between, quat_mul_vec3, quat_rotate_towards, quat_lerp, quat_nlerp, quat_slerp, quat_log, quat_exp, quat_squad_control, quat_squad, quat_pow
+> 返回: bool_t: 1 成功 / 0 失败；mat3: 矩阵值；mat4: 矩阵值；quat: 四元数值；real_t: 实数值；vec3: 向量值；void: 无返回
+> 性能
+> 热: quat_mul 2.52ns
+> 冷: quat_slerp 36.77ns
+> 缺陷: 无
+
+
+###quat/quat_convert###
+> 能力: mat3_from_quat, mat3_to_quat, mat4_from_quat, mat4_to_quat, mat4_from_trs, mat4_compose, mat4_decompose_trs, mat4_to_euler, mat4_from_euler
+> 返回: mat3: 矩阵值；mat4: 矩阵值；quat: 四元数值；vec3: 向量值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/color###
+> 能力: color_new, color_black, color_white, color_clear, color_rgba8, color_to_rgba8, color_bgra8, color_to_bgra8, color_from_hsv, color_to_hsv, color_mul, color_add, color_scale, color_lerp, color_premultiply, color_luminance, color_is_equal, color_srgb_channel_to_linear, color_linear_channel_to_srgb, color_srgb_to_linear, color_linear_to_srgb, color_to_vec4, color_from_vec4, color_hex_digit, color_from_hex, color_to_hex
+> 返回: bool_t: 1 成功 / 0 失败；color: ？？？；qty_t: 数量/下标/索引/字节数；real_t: 实数值；sqty_t: 有符号数量/差值；vec4: 向量值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/curve###
+> 能力: curve_bezier_quadratic, curve_bezier_cubic, curve_hermite, curve_catmull_rom, curve_bezier_quadratic_v3, curve_bezier_cubic_v3, curve_catmull_rom_v3, curve_ease_linear, curve_ease_in_quad, curve_ease_out_quad, curve_ease_inout_quad, curve_ease_in_cubic, curve_ease_out_cubic, curve_ease_inout_cubic, curve_ease_in_sine, curve_ease_out_sine, curve_ease_inout_sine, curve_ease_in_expo, curve_ease_out_expo, curve_ease_inout_expo, curve_ease_in_back, curve_ease_out_back, curve_ease_inout_back, curve_ease_out_bounce, curve_ease_in_bounce, curve_ease_inout_bounce, curve_ease_in_elastic, curve_ease_out_elastic, curve_ease_inout_elastic
+> 返回: real_t: 实数值；vec3: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/fixed###
+> 能力: fixed_from_float, fixed_to_float, fixed_from_int, fixed_to_int, fixed_add, fixed_sub, fixed_mul, fixed_div, fixed_abs, fixed_min, fixed_max, fixed_clamp, fixed_sign, fixed_sqrt, fixed_lerp
+> 返回: fixed_t: ？？？；real_t: 实数值；sqty_t: 有符号数量/差值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/half###
+> 能力: half_to_float, half_from_float
+> 返回: half_t: ？？？；real_t: 实数值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/noise###
+> 能力: noise_hash, noise_hash_float, noise_fade, noise_grad2, noise_grad3, noise_dot3, noise_value_2d, noise_value_3d, noise_perlin_2d, noise_perlin_3d, noise_fbm_2d, noise_fbm_3d, noise_turbulence_2d, noise_turbulence_3d
+> 返回: qty_t: 数量/下标/索引/字节数；real_t: 实数值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###utils/random###
+> 能力: random_seed, random_next, random_range, random_float, random_float_range, random_bool, random_unit_vec3, random_unit_vec2, random_in_unit_sphere, random_in_box, random_in_unit_circle
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；real_t: 实数值；vec2: 向量值；vec3: 向量值；void: 无返回
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###vector/vec_convert###
+> 能力: vec3_from_vec2, vec2_from_vec3, vec4_from_vec3_point, vec4_from_vec3_dir, vec4_from_vec3_w, vec3_from_vec4, vec4_from_vec2, vec2_from_vec4, vec4_perspective_divide
+> 返回: vec2: 向量值；vec3: 向量值；vec4: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###vector/vec2###
+> 能力: vec2_new, vec2_zero, vec2_one, vec2_add, vec2_sub, vec2_mul, vec2_div, vec2_scale, vec2_negate, vec2_dot, vec2_length_sq, vec2_length, vec2_distance_sq, vec2_distance, vec2_normalize, vec2_normalize_or, vec2_lerp, vec2_nlerp, vec2_min, vec2_max, vec2_clamp, vec2_is_equal, vec2_cross, vec2_perp, vec2_rotate, vec2_angle, vec2_project, vec2_reflect, vec2_move_towards, vec2_abs, vec2_sign, vec2_splat, vec2_snap, vec2_floor, vec2_ceil, vec2_round, vec2_clamp_length, vec2_direction, vec2_rotate_around, vec2_from_angle, vec2_angle_of, vec2_slerp, vec2_rotate_towards, vec2_is_finite, vec2_is_zero, vec2_is_normalized, vec2_max_component, vec2_min_component, vec2_sum
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；vec2: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###vector/vec3###
+> 能力: vec3_new, vec3_zero, vec3_one, vec3_add, vec3_sub, vec3_mul, vec3_div, vec3_scale, vec3_negate, vec3_dot, vec3_length_sq, vec3_length, vec3_distance_sq, vec3_distance, vec3_normalize, vec3_normalize_or, vec3_lerp, vec3_nlerp, vec3_min, vec3_max, vec3_clamp, vec3_is_equal, vec3_cross, vec3_reflect, vec3_project, vec3_angle, vec3_move_towards, vec3_rotate_axis, vec3_orthonormal_basis, vec3_abs, vec3_sign, vec3_splat, vec3_snap, vec3_floor, vec3_ceil, vec3_round, vec3_clamp_length, vec3_direction, vec3_triple, vec3_any_perpendicular, vec3_slerp, vec3_rotate_towards, vec3_signed_angle, vec3_project_on_plane, vec3_is_finite, vec3_is_zero, vec3_is_normalized, vec3_max_component, vec3_min_component
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；vec3: 向量值；void: 无返回
+> 性能
+> 热: vec3_add 0.68ns
+> 冷: vec3_normalize 2.46ns
+> 缺陷: 无
+
+
+###vector/vec4###
+> 能力: vec4_new, vec4_zero, vec4_one, vec4_add, vec4_sub, vec4_mul, vec4_div, vec4_scale, vec4_negate, vec4_dot, vec4_length_sq, vec4_length, vec4_distance_sq, vec4_distance, vec4_normalize, vec4_normalize_or, vec4_lerp, vec4_nlerp, vec4_min, vec4_max, vec4_clamp, vec4_is_equal, vec4_abs, vec4_sign, vec4_splat, vec4_xyz, vec4_is_finite, vec4_is_zero, vec4_is_normalized, vec4_max_component, vec4_min_component
+> 返回: bool_t: 1 成功 / 0 失败；real_t: 实数值；vec3: 向量值；vec4: 向量值
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##mory##
+
+###mory###
+> 能力: mory_init, mory_has, mory_new, mory_del
+> 返回: bool_t: 1 成功 / 0 失败；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##struct##
+
+###arena###
+> 能力: arena_init, arena_clear, arena_new, arena_anew, arena_del, arena_curt, arena_peak, arena_total, arena_live, arena_cap, arena_remain, arena_size
+> 返回: qty_t: 数量/下标/索引/字节数；struct arena*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: arena_new 4.40ns
+> 冷: ？？？ ？？？ns
+> 缺陷: 无
+
+
+###array###
+> 能力: array_init, array_ext, array_clear, array_push, array_pop, array_remove, array_set, array_get, array_find, array_sort
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct array*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: array_get_copy 7.94ns
+> 冷: array_remove_front 204432.60ns
+> 缺陷: 无
+
+
+###buffer###
+> 能力: buffer_init, buffer_ext, buffer_clear, buffer_cover, buffer_push, buffer_pop, buffer_write, buffer_read, buffer_skip, buffer_rsize, buffer_wsize, buffer_cap, buffer_data, buffer_flat
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct buffer*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: buffer_push_pop 3.00ns
+> 冷: buffer_write_read 19.13ns
+> 缺陷: 无
+
+
+###hash###
+> 能力: hash_init, hash_ext, hash_clear, hash_insert, hash_remove, hash_find, hash_count, hash_empty, hash_adj
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct hash*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: hash_find 5.00ns
+> 冷: hash_insert_mod 7.88ns
+> 缺陷: 无
+
+
+###life###
+> 能力: life_init, life_add, life_sub, life_des, life_undel, life_count, life_exit
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct life*: 实例指针；失败 NULL
+> 性能
+> 热: life_add 1.15ns
+> 冷: life_sub 1.62ns
+> 缺陷: 无
+
+
+###list###
+> 能力: list_init, list_clear, list_loop, list_push, list_pop, list_insert, list_remove, list_end, list_adj, list_for, list_count, list_empty, list_parent, list_find, list_concat, list_rev
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct list*: 实例指针；失败 NULL；struct list_node*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: list_push_tail_loop 2.14ns
+> 冷: list_push_tail 10823.98ns
+> 缺陷: 无
+
+
+###realm###
+> 能力: realm_init, realm_new, realm_del, realm_used, realm_free, realm_node, realm_live, realm_cap, realm_remain, realm_size
+> 返回: qty_t: 数量/下标/索引/字节数；struct realm*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###string###
+> 能力: str_len, str_cmp, str_cpy, str_cat, str_chr, str_str, str_span, str_tok, str_rev, str_table
+> 返回: char*: 字符串/缓冲区指针；失败 NULL；cmp_t: ？？？；qty_t: 数量/下标/索引/字节数
+> 性能
+> 热: str_cmp 87.26ns
+> 冷: str_str 556.39ns
+> 缺陷: 无
+
+
+###var###
+> 能力: var_init, var_ext, var_retag, var_clear, var_find, var_ptr, var_get, var_set, var_size, var_count, var_member, var_cpy, var_cmp, var_hash, var_to_string, var_token_safe, var_token_save, var_token_load
+> 返回: bool_t: 1 成功 / 0 失败；char*: 字符串/缓冲区指针；失败 NULL；cmp_t: ？？？；const struct var_member*: 只读值；qty_t: 数量/下标/索引/字节数；struct var*: 实例指针；失败 NULL；struct var_token*: 实例指针；失败 NULL；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+##system##
+
+###cmd###
+> 能力: system_cmd_exec, system_cmd_spawn
+> 返回: bool_t: 1 成功 / 0 失败
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###console###
+> 能力: system_console_init, system_console_reset, system_console_set, system_console_get, system_console_read, system_console_write
+> 返回: bool_t: 1 成功 / 0 失败；system_handle_h: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###dynlib###
+> 能力: system_dynlib_load, system_dynlib_is_loaded, system_dynlib_symbol, system_dynlib_unload, system_dynlib_error
+> 返回: bool_t: 1 成功 / 0 失败；const char*: 字符串指针；失败 NULL；system_dynlib_t: ？？？；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###env###
+> 能力: system_env_get, system_env_set, system_env_unset
+> 返回: bool_t: 1 成功 / 0 失败
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###file###
+> 能力: system_file_open, system_file_close, system_file_read, system_file_write, system_file_lseek, system_file_rename, system_file_del, system_file_stat, system_file_sync, system_file_chmod, system_file_set_time, system_file_get_space, system_dir_new, system_dir_del, system_dir_open, system_dir_close, system_dir_read, system_dir_stat, system_link_hardlink, system_link_symlink, system_link_readlink
+> 返回: bool_t: 1 成功 / 0 失败；const char*: 字符串指针；失败 NULL；system_dir_t: ？？？；system_file_t: ？？？；system_off_t: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###info###
+> 能力: system_info_get_os_name, system_info_get_os_version, system_info_get_cpu_cores, system_info_get_cpu_times, system_info_get_total_ram, system_info_get_free_ram, system_info_get_page_size, system_info_get_hostname, system_info_get_uptime, system_info_get_loadavg, system_info_set_hostname
+> 返回: bool_t: 1 成功 / 0 失败；const char*: 字符串指针；失败 NULL；qty_t: 数量/下标/索引/字节数
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###mmap###
+> 能力: system_mmap_new, system_mmap_del, system_mmap_protect, system_mmap_resize, system_mmap_sync, system_mmap_lock, system_mmap_unlock, system_mmap_advise, system_mmap_residency, system_mmap_file
+> 返回: bool_t: 1 成功 / 0 失败；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###net###
+> 能力: system_net_init, system_net_clean, system_net_socket, system_net_close, system_net_connect, system_net_bind, system_net_listen, system_net_accept, system_net_recv, system_net_send, system_net_get_local, system_net_get_remote, system_net_set_opt, system_net_get_opt, system_net_set_nonblock, system_net_error
+> 返回: bool_t: 1 成功 / 0 失败；const char*: 字符串指针；失败 NULL；qty_t: 数量/下标/索引/字节数；system_net_socket_t: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###pipe###
+> 能力: system_pipe_open, system_pipe_close, system_pipe_read, system_pipe_write, system_pipe_set_nonblock, system_pipe_wait, system_fifo_new, system_fifo_del, system_fifo_server, system_fifo_client
+> 返回: bool_t: 1 成功 / 0 失败；system_pipe_t: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###priv###
+> 能力: system_priv_open, system_priv_close, system_priv_has
+> 返回: bool_t: 1 成功 / 0 失败
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###process###
+> 能力: system_process_spawn, system_process_getpid, system_process_wait, system_process_kill, system_process_kill_self, system_process_close
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；system_process_t: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###thread###
+> 能力: system_thread_new, system_thread_join, system_thread_detach, system_thread_self, system_thread_exit, system_thread_yield, system_thread_set_name, system_thread_set_priority, system_mutex_init, system_mutex_lock, system_mutex_trylock, system_mutex_unlock, system_mutex_del, system_cond_init, system_cond_wait, system_cond_timedwait, system_cond_wake_one, system_cond_wake_all, system_cond_del, system_rwlock_init, system_rwlock_rdlock, system_rwlock_wrlock, system_rwlock_unlock_rd, system_rwlock_unlock_wr, system_rwlock_del, system_tls_key_init, system_tls_key_del, system_tls_key_set, system_tls_key_get, system_once_run
+> 返回: bool_t: 1 成功 / 0 失败；system_thread_t: ？？？；void: 无返回；void*: 指针；失败 NULL
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+
+
+###time###
+> 能力: system_time_now_s, system_time_now_ms, system_time_now_us, system_time_timing_ms, system_time_timing_us, system_sleep_ms, system_sleep_us, system_timer_new, system_timer_del, system_timer_run, system_timer_stop, system_timer_set_reconfig, system_timer_get_running
+> 返回: bool_t: 1 成功 / 0 失败；qty_t: 数量/下标/索引/字节数；struct system_timer_t*: 实例指针；失败 NULL；system_float_t: ？？？
+> 性能
+> 热: ？？？
+> 冷: ？？？
+> 缺陷: 无
+

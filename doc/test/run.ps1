@@ -14,19 +14,19 @@ $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 if (-not (Test-Path -LiteralPath $vcvars)) { throw "vcvars64.bat not found: $vcvars" }
 
 # math: self-contained runner
-$mathRunner = Join-Path $PSScriptRoot 'unit\math\run.ps1'
+$mathRunner = Join-Path $PSScriptRoot 'unit\core\math\run.ps1'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $mathRunner -RepoRoot $root
 if ($LASTEXITCODE -ne 0) { throw 'math tests failed' }
 
 $commonArgs = @('/nologo', '/W4', '/utf-8', '/std:c11', "/I$root")
 
 # format
-$formatSources = @("$root\doc\test\unit\format\test_format.c", "$root\core\format.c", "$root\core\mem.c")
+$formatSources = @("$root\doc\test\unit\core\format\test_format.c", "$root\core\format.c", "$root\core\mem.c")
 $formatArgs = $commonArgs + @('/Fe:test_format.exe') + $formatSources + @('/link', 'advapi32.lib', 'user32.lib')
 
 # as/ini
 $asSources = @(
-    "$root\doc\test\unit\as\test.c",
+    "$root\doc\test\unit\core\as\test.c",
     "$root\core\as\ini.c",
     "$root\core\error.c",
     "$root\core\struct\arena.c",
@@ -36,7 +36,7 @@ $asSources = @(
 $asArgs = $commonArgs + @('/Fe:test_as.exe') + $asSources + @('/link', 'advapi32.lib', 'user32.lib')
 
 # struct: exclude realm.c
-$structSources = @("$root\doc\test\unit\struct\test_struct.c")
+$structSources = @("$root\doc\test\unit\core\struct\test_struct.c")
 foreach ($f in Get-ChildItem "$root\core\struct" -Filter *.c) {
     if ($f.Name -ne 'realm.c') { $structSources += $f.FullName }
 }
@@ -45,17 +45,17 @@ $structSources += "$root\core\algo\sort.c"
 $structArgs = $commonArgs + @('/Fe:test_struct.exe') + $structSources + @('/link', 'advapi32.lib', 'user32.lib')
 
 # realm
-$realmSources = @("$root\doc\test\unit\struct\test_realm.c", "$root\core\struct\realm.c")
+$realmSources = @("$root\doc\test\unit\core\struct\test_realm.c", "$root\core\struct\realm.c")
 $realmArgs = $commonArgs + @('/Fe:test_realm.exe') + $realmSources + @('/link', 'advapi32.lib', 'user32.lib')
 
 # system: all sources
-$sysSources = @("$root\doc\test\unit\system\test_system.c")
+$sysSources = @("$root\doc\test\unit\core\system\test_system.c")
 foreach ($f in Get-ChildItem "$root\core\system" -Filter *.c) { $sysSources += $f.FullName }
 $sysArgs = $commonArgs + @('/Fe:test_system.exe') + $sysSources + @('/link', 'advapi32.lib', 'user32.lib')
 
 # diag/relay: needs system + mory + mem
 $diagSources = @(
-    "$root\doc\test\unit\diag\test_relay.c",
+    "$root\doc\test\unit\core\diag\test_relay.c",
     "$root\core\diag\relay.c",
     "$root\core\mory\mory.c",
     "$root\core\mem.c",
@@ -66,7 +66,7 @@ $diagArgs = $commonArgs + @('/Fe:test_relay.exe') + $diagSources + @('/link', 'a
 
 # diag/log/debug: relay + format + string + mory
 $logDebugSources = @(
-    "$root\doc\test\unit\diag\test_log_debug.c",
+    "$root\doc\test\unit\core\diag\test_log_debug.c",
     "$root\core\diag\relay.c",
     "$root\core\diag\log.c",
     "$root\core\diag\debug.c",

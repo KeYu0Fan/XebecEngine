@@ -1,0 +1,142 @@
+#core 核心#
+
+##diag##
+
+diag 单元测试
+==============
+
+文件
+----
+test_relay.c       relay 同步/异步/过滤/batch/timer
+test_log_debug.c   log 同步/异步格式化; debug init/msg/dump/printf/环形覆盖
+
+覆盖
+----
+relay:
+- init 参数错误、重复 init、add/sub/get、batch 边界；
+- 同步 out、全局/私人 channel、全局/私人 priority、priority 0、fout；
+- 异步 aout、flush 时过滤、batch=1、clean 前最后输出；
+- 小 buffer 满时整条丢弃；
+- system_timer 定时 flush。
+
+log:
+- init/del/set_async；
+- 带 object_t 参数的 format_printf；
+- 同步 out 与异步 aout + flush。
+
+debug:
+- init 参数错误、重复 init；
+- 面包屑 msg/dump、debug_printf；
+- 固定环覆盖最旧、dump 顺序；
+- crash: 父进程用 system_process_spawn 启动 cmd/sh 子进程执行 crash 用例，
+  子进程被 system_process_kill_self 结束，父进程验证退出码/信号。
+
+运行
+----
+  powershell -NoProfile -ExecutionPolicy Bypass -File doc\test\run.ps1
+  sh doc/test/run.sh
+
+当前结果
+--------
+Windows MSVC x64 /W4: relay tests: PASS, log/debug tests: PASS
+Linux Ubuntu 7.0 / gcc 15.2: relay tests: PASS, log/debug tests: PASS
+
+##math##
+
+Xebec math 测试
+================
+
+用途
+----
+core/math 的独立验证程序。每个 .c 都是带 main() 的完整程序，直接 include
+"core/math/math.h"，不依赖引擎其他模块，也不属于正式构建产物。
+
+文件
+----
+test_math_core.c        标量/向量/矩阵/四元数基础与修复项（欧拉角、from_to、slerp 等）
+test_math_geometry.c    几何图元、射线/平面/球/盒求交、视锥剔除、工具模块（颜色/半精度/定点/随机/噪声/曲线）
+test_math_edge.c        边界与进阶项（万向锁、反向 slerp、正交化、半精度往返、TRS 逆、NDC 转换）
+test_math_layout.c      类型宽度、plane/frustum 布局与步长、SIMD 非对齐加载
+test_math_api.c         后期补充的接口（角度插值、SQUAD、swing-twist、OBB/平面交线、十六进制颜色、缓动等）
+test_math_primitives.c  线段/三角形/胶囊体/OBB 及其两两求交
+
+运行
+----
+在仓库根目录执行：
+
+    powershell -ExecutionPolicy Bypass -File doc\test\unit\core\math\run.ps1
+
+脚本会自动通过 vswhere 查找 MSVC 的 vcvars64.bat；也可以先打开
+"x64 Native Tools Command Prompt"，再执行：
+
+    powershell -ExecutionPolicy Bypass -File doc\test\unit\core\math\run.ps1
+
+可选参数 -RepoRoot 用于指定仓库根（默认按脚本位置向上五级推断）。
+
+所有程序输出 "ALL PASS" 或 "PASS" 且退出码为 0 视为通过；脚本最后打印汇总表，
+任一程序失败则整体退出码为 1。
+
+说明
+----
+- 编译参数固定为 /W4 /utf-8，任何警告都会在构建输出中显示；
+- 测试程序只读 core/math 头文件，不修改工程；
+- 新增测试时，把 .c 放进本目录并在 run.ps1 的 $tests 列表追加文件名即可。
+
+##struct##
+
+struct 单元测试
+===============
+
+文件
+----
+test_struct.c   array/buffer/hash/list/string/var/life/arena
+test_realm.c    realm 原始场景、边界、统计、合并、全局 stat
+
+运行
+----
+  powershell -NoProfile -ExecutionPolicy Bypass -File doc\test\run.ps1
+  sh doc/test/run.sh
+
+realm 覆盖
+----------
+- 用户原始场景（已收录，去掉 mory 依赖，使用 malloc）：
+  init、cap/size/remain/stat/head、三次分配、相邻地址、free_head、
+  释放、stat 统计、全部释放。
+- realm_size：0 参数、对齐、最小容量。
+- realm_init：空指针、空 stat、size=0、cap 不足。
+- getter：realm_used/free/node/live/cap/remain。
+- 全局 stat：两个 realm 共享同一 stat。
+- stat 不重置：用户预置的 used/free/node/live 保留，只累加 init 部分。
+- 边界：size=0、超剩余、空指针释放、双重释放、无效指针、满容量分配。
+- 合并：只合并后继、只合并前驱、两侧同时合并。
+
+结果
+----
+用户测试（D:\VS\test\Xebec_game\Xebec_game\test.c）：
+
+    ERROR: 0 .
+    EXIT=0
+
+收录后的 doc 测试（MSVC x64 /W4）：
+
+    test_original_scenario
+    test_size
+    test_init_invalid
+    test_basic_getters
+    test_global_stat_and_two_realms
+    test_stat_not_reset
+    test_edges
+    test_coalesce_next
+    test_coalesce_prev
+    test_coalesce_both
+    ERROR: 0 .
+    EXIT=0
+
+修复记录
+--------
+- 用户修复：realm_new 分配最后一个空闲块时 free_head 为 NULL 的解引用；
+  realm_new 的 char* 到 realm_node* 显式转换。
+- 测试编译现在无 C4133 警告。
+- 原测试只保留尾部空闲块，未覆盖“分配唯一空闲块”；新增用例已覆盖。
+
+Linux 当前未运行（本机未启动 Linux/VM）。
